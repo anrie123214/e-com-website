@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Log in to your Luma account.">
+    <title>Log in — Luma</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="login-page">
+    <header class="site-header">
+        <div class="announcement">Free delivery on orders over 500,000₫ <span>·</span> Easy 30-day returns</div>
+        <nav class="nav shell" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <a class="login-back" href="/">Back to shop <span>↗</span></a>
+        </nav>
+    </header>
+
+    <main class="login-main shell">
+        <div class="login-layout">
+            <section class="login-intro" aria-labelledby="login-heading">
+                <p class="eyebrow">Welcome back</p>
+                <h1 id="login-heading">Good to<br><em>see you.</em></h1>
+                <p>Sign in to keep your saved pieces close and pick up where you left off.</p>
+                <div class="login-art" aria-hidden="true">
+                    <div class="login-sun"></div>
+                    <div class="login-card login-card-one">made<br>to last</div>
+                    <div class="login-card login-card-two">made<br>for living</div>
+                    <div class="login-vase"></div>
+                </div>
+            </section>
+
+            <section class="login-panel" aria-label="Log in form">
+                <div class="login-panel-heading">
+                    <h2>Log in</h2>
+                    <p>New to Luma? <a href="#create-account">Create an account</a></p>
+                </div>
+                {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+                <form class="login-form" action="/login" method="post">
+                    <div class="form-field">
+                        <label for="login-email">Email address</label>
+                        <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="{{.Email}}" required>
+                    </div>
+                    <div class="form-field">
+                        <div class="field-label-row">
+                            <label for="login-password">Password</label>
+                            <a href="#forgot-password">Forgot password?</a>
+                        </div>
+                        <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                    </div>
+                    <label class="checkbox-field"><input type="checkbox" name="remember"><span>Keep me signed in</span></label>
+                    <button class="button button-dark login-submit" type="submit">Log in <span>↗</span></button>
+                </form>
+                <p class="login-note">By continuing, you agree to Luma’s terms and privacy policy.</p>
+            </section>
+        </div>
+    </main>
+
+    <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="/#shop">Shop</a><a href="/#story">Contact</a><a href="/#collections">Instagram</a></div></footer>
+</body>
+</html>
