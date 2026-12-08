@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Your Luma account.">
+    <title>Your account — Luma</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="account-page">
+    <header class="site-header">
+        <div class="announcement">Free delivery on orders over 500,000₫ <span>·</span> Easy 30-day returns</div>
+        <nav class="nav shell" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <form action="/logout" method="post"><button class="login-back account-logout" type="submit">Log out <span>↗</span></button></form>
+        </nav>
+    </header>
+    <main class="account-main shell">
+        <p class="eyebrow">Your Luma account</p>
+        <h1>Welcome back,<br><em>{{.FullName}}.</em></h1>
+        <p class="account-email">Signed in as {{.Email}}</p>
+        <a class="button button-dark" href="/#shop">Continue shopping <span>↗</span></a>
+    </main>
+    <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="/#shop">Shop</a><a href="/#story">Contact</a><a href="/#collections">Instagram</a></div></footer>
+</body>
+</html>
