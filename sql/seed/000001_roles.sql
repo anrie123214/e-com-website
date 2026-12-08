@@ -1,0 +1,10 @@
+BEGIN;
+
+INSERT INTO roles (name)
+VALUES
+    ('ADMIN'),
+    ('CUSTOMER'),
+    ('STAFF')
+ON CONFLICT (name) DO NOTHING;
+
+COMMIT;

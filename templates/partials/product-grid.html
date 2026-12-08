@@ -1,0 +1,16 @@
+{{define "product-grid"}}
+<div class="product-grid" id="product-grid" data-category="{{.Category}}">
+    {{range .Products}}
+    <article class="product-card">
+        <div class="product-image {{.ImageClass}}">
+            {{if .Label}}<span class="product-label">{{.Label}}</span>{{end}}
+            <div class="product-object {{.ObjectClass}}"></div>
+        </div>
+        <div class="product-info">
+            <div><h3>{{.Name}}</h3><p>{{.Description}}</p></div>
+            <strong>{{.Price}}</strong>
+        </div>
+    </article>
+    {{end}}
+</div>
+{{end}}
