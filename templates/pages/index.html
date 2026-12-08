@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Luma — considered goods for everyday living.">
+    <title>Luma — Everyday, elevated</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/htmax.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="announcement">Free delivery on orders over 500,000₫ <span>·</span> Easy 30-day returns</div>
+        <nav class="nav shell" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <div class="nav-links">
+                <a href="/">Home</a>
+                <a href="#shop">Shop</a>
+                <a href="#collections">Collections</a>
+                <a href="#story">Our story</a>
+            </div>
+            <div class="nav-actions">
+                <a class="login-link" href="/login">Log in</a>
+                <button class="icon-button" type="button" aria-label="Search">⌕</button>
+                <button class="icon-button bag-button" type="button" aria-label="Shopping bag">♧<span class="bag-count">0</span></button>
+                <button class="menu-button" type="button" aria-label="Open menu">☰</button>
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero shell">
+            <div class="hero-copy">
+                <p class="eyebrow">The quiet edit · 2026</p>
+                <h1>Good things,<br><em>well chosen.</em></h1>
+                <p class="hero-text">Thoughtful objects for slower mornings, warmer homes, and all the little rituals in between.</p>
+                <a class="button button-dark" href="#shop">Explore the edit <span>↗</span></a>
+            </div>
+            <div class="hero-art" aria-label="A curated collection of Luma home goods">
+                <div class="sun"></div>
+                <div class="hero-card card-one"><span>01</span><strong>made<br>to last</strong></div>
+                <div class="hero-card card-two"><span>02</span><strong>made<br>for living</strong></div>
+                <div class="hero-vase"><i></i></div>
+                <div class="hero-flower flower-one"></div>
+                <div class="hero-flower flower-two"></div>
+                <p class="art-caption">Objects with a point of view</p>
+            </div>
+        </section>
+
+        <section class="trust-bar">
+            <div class="shell trust-items">
+                <span>Small-batch goods</span><i></i><span>Thoughtful materials</span><i></i><span>Designed for daily life</span><i></i><span>Made to keep</span>
+            </div>
+        </section>
+
+        <section class="section shell" id="shop">
+            <div class="section-heading">
+                <div><p class="eyebrow">A little inspiration</p><h2>Shop the edit</h2></div>
+                <a class="text-link" href="#collections">View all products <span>↗</span></a>
+            </div>
+            <div class="category-tabs" role="tablist" aria-label="Product categories">
+                <button class="category-tab active" type="button" role="tab" aria-selected="true" hx-get="/partials/products?category=all" hx-target="#product-grid" hx-swap="outerHTML">All goods</button>
+                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=home" hx-target="#product-grid" hx-swap="outerHTML">For home</button>
+                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=carry" hx-target="#product-grid" hx-swap="outerHTML">On the go</button>
+            </div>
+            {{template "product-grid" .}}
+        </section>
+
+        <section class="story shell" id="story">
+            <div class="story-image"><div class="story-shape shape-a"></div><div class="story-shape shape-b"></div><span>Form follows feeling.</span></div>
+            <div class="story-copy"><p class="eyebrow">Why Luma</p><h2>Less, but better.</h2><p>We look for the useful, the beautiful, and the things that get better with time. Every piece in the Luma edit is chosen to earn its place in your everyday.</p><a class="text-link" href="#collections">Read our story <span>↗</span></a></div>
+        </section>
+
+        <section class="newsletter" id="collections">
+            <div class="shell newsletter-inner"><p class="eyebrow">Stay in the know</p><h2>Notes from Luma.</h2><p>New arrivals, considered living, and a little calm in your inbox.</p><form><label class="sr-only" for="email">Email address</label><input id="email" type="email" placeholder="Your email address"><button class="button button-light" type="submit">Subscribe <span>↗</span></button></form></div>
+        </section>
+    </main>
+
+    <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="#shop">Shop</a><a href="#story">Contact</a><a href="#collections">Instagram</a></div></footer>
+</body>
+</html>
