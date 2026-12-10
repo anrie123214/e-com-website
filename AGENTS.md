@@ -4,10 +4,10 @@
 
 This repository is an early-stage e-commerce project using Go, PostgreSQL, and HTMX.
 
-- `migration/` contains versioned PostgreSQL migrations, beginning with `000001_initial_schema.up.sql`.
+- `sql/migration/` contains versioned PostgreSQL migrations, beginning with `001_initial_schema.sql`.
 - `docs/` contains the ERD, schema draft, and design documentation.
 - `static/js/` contains browser-side JavaScript assets.
-- `README.md` documents the current project setup.
+- `diary.md` documents the current project setup and tracks project changes.
 - `.env` and `.env.example` hold local database configuration; never commit secrets.
 
 Application source and tests have not been added yet. Place future Go packages in clearly named directories and keep tests alongside the package they cover.
