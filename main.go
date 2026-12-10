@@ -26,13 +26,14 @@ func main() {
 	defer db.Close()
 
 	store := &app{db: db, tmpl: tmpl, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
-	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
-	http.HandleFunc("/partials/products", store.products)
-	http.HandleFunc("/login", store.login)
-	http.HandleFunc("/logout", store.logout)
-	http.Handle("/account", store.requireAuth(http.HandlerFunc(store.account)))
-	http.HandleFunc("/", store.home)
+	mux := http.NewServeMux()
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+	mux.HandleFunc("/partials/products", store.products)
+	mux.HandleFunc("/login", store.login)
+	mux.HandleFunc("/logout", store.logout)
+	mux.Handle("/account", store.requireAuth(http.HandlerFunc(store.account)))
+	mux.HandleFunc("/", store.home)
 
 	log.Println("storefront running at http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	log.Fatal(http.ListenAndServe(":8080", mux))
 }
