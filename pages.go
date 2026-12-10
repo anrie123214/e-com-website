@@ -9,6 +9,8 @@ import (
 	"unicode"
 )
 
+// adminCategory is a category option used by the administrator forms.
+// ParentID is zero for a top-level category.
 type adminCategory struct {
 	ID         int64
 	Name       string
@@ -16,6 +18,8 @@ type adminCategory struct {
 	ParentName string
 }
 
+// productFormValues holds the raw product form values so they can be
+// redisplayed when validation fails.
 type productFormValues struct {
 	Name        string
 	Description string
@@ -26,6 +30,8 @@ type productFormValues struct {
 	Price       string
 }
 
+// adminPageData is the shared view model for the admin shell and its HTMX
+// partials.
 type adminPageData struct {
 	User        authenticatedUser
 	Categories  []adminCategory
@@ -39,6 +45,8 @@ type adminPageData struct {
 }
 
 func (a *app) account(w http.ResponseWriter, r *http.Request) {
+	// Render the signed-in account page using the user placed in the request
+	// context by requireAuth.
 	user, ok := r.Context().Value(userContextKey{}).(authenticatedUser)
 	if !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -51,6 +59,8 @@ func (a *app) account(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) admin(w http.ResponseWriter, r *http.Request) {
+	// Render the admin dashboard shell for normal requests, or only the
+	// dashboard content when HTMX is swapping the main panel.
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -70,6 +80,8 @@ func (a *app) admin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) adminProductForm(w http.ResponseWriter, r *http.Request) {
+	// Load the product form and its category hierarchy. HTMX receives only the
+	// form partial so the shared admin shell stays in place.
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -97,14 +109,18 @@ func (a *app) adminProductForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) adminSales(w http.ResponseWriter, r *http.Request) {
+	// Serve the sales view placeholder until order reporting is implemented.
 	a.renderAdminSection(w, r, "Sales", "Orders and sales reporting will live here.", "Sales data will be connected to the orders tables next.")
 }
 
 func (a *app) adminInventory(w http.ResponseWriter, r *http.Request) {
+	// Serve the inventory view placeholder until stock reporting is implemented.
 	a.renderAdminSection(w, r, "Inventory", "Stock levels and product availability will live here.", "Inventory data will be connected to the inventories table next.")
 }
 
 func (a *app) renderAdminSection(w http.ResponseWriter, r *http.Request, title, heading, description string) {
+	// Render either a complete admin page or an HTMX content fragment for a
+	// dashboard section.
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -127,10 +143,13 @@ func (a *app) renderAdminSection(w http.ResponseWriter, r *http.Request, title, 
 }
 
 func isHTMXRequest(r *http.Request) bool {
+	// HTMX marks requests that expect an HTML fragment with HX-Request.
 	return r.Header.Get("HX-Request") == "true"
 }
 
 func (a *app) loadAdminCategories(r *http.Request, data *adminPageData) error {
+	// Load both parent and child categories so the form can build its dependent
+	// category and subcategory selects.
 	rows, err := a.db.QueryContext(r.Context(), `
 		SELECT c.id, c.name, COALESCE(parent.id, 0), COALESCE(parent.name, '')
 		FROM categories c
@@ -152,6 +171,8 @@ func (a *app) loadAdminCategories(r *http.Request, data *adminPageData) error {
 }
 
 func (a *app) adminCategoryChildren(w http.ResponseWriter, r *http.Request) {
+	// Return only the child options for the parent category selected in the
+	// product form.
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -196,6 +217,8 @@ func (a *app) adminCategoryChildren(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
+	// Validate the submitted product, then save the product, primary image, and
+	// first variant together in one transaction.
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -216,6 +239,8 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 	form.ParentID, _ = strconv.ParseInt(r.FormValue("parent_id"), 10, 64)
 	form.CategoryID, _ = strconv.ParseInt(r.FormValue("category_id"), 10, 64)
 
+	// Derive the slug from the product name instead of accepting a separate
+	// slug field from the administrator.
 	name := form.Name
 	slug := slugify(name)
 	price, priceErr := strconv.ParseInt(form.Price, 10, 64)
@@ -232,6 +257,8 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Use one transaction so a failed image or variant insert cannot leave a
+	// partially-created product behind.
 	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
 		log.Printf("begin product transaction: %v", err)
@@ -287,6 +314,8 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) renderProductFormError(w http.ResponseWriter, r *http.Request, form productFormValues, message string, status int) {
+	// Reload the form with the submitted values and an inline error message.
+	// HTMX errors use status 200 so the fragment is still swapped into the page.
 	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 	data := adminPageData{User: user, Error: message, View: "product", Product: form}
 	if err := a.loadAdminCategories(r, &data); err != nil {
@@ -307,6 +336,7 @@ func (a *app) renderProductFormError(w http.ResponseWriter, r *http.Request, for
 }
 
 func slugify(value string) string {
+	// Convert a product name into a lowercase, hyphen-separated URL identifier.
 	value = strings.ToLower(strings.TrimSpace(value))
 	var builder strings.Builder
 	lastWasDash := false
@@ -324,6 +354,7 @@ func slugify(value string) string {
 }
 
 func validProductName(value string) bool {
+	// Product names may contain letters, numbers, and whitespace only.
 	if value == "" {
 		return false
 	}
@@ -336,6 +367,7 @@ func validProductName(value string) bool {
 }
 
 func validSKU(value string) bool {
+	// SKUs use the compact format expected by the catalog, such as MUG-SUN-001.
 	if value == "" {
 		return false
 	}

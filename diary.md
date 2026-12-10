@@ -33,11 +33,6 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - The `users` table currently contains one seeded administrator account.
 - Product cards are currently backed by in-memory catalog data for the landing page.
 
-### 2026-12-10 08:49 +07 — Planned next step
-
-- Build an administrator page where the admin can add products and persist them to the product catalog tables, including `categories`, `products`, `product_variants`, and related product data.
-- The admin product form should support an image, product name, and description.
-- The catalog will have three top-level categories, each with three child categories. There is no separate `subcategories` table; the existing `categories` table models this hierarchy through `parent_id`.
 
 ### 2026-12-10 08:49 +07 — Category seed plan
 
@@ -57,19 +52,16 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Tidied product input handling so failed submissions return to the HTMX form with the entered values preserved and an inline validation message.
 - Added SKU validation: only uppercase letters, numbers, and hyphens are accepted, with invalid input shown in red.
 
-### 2026-12-10 14:58 +07 — Next session plan
-
-Tomorrow we will work out how product image storage should work before adding more admin features:
-
-- Decide between local filesystem storage for the demo and an object-storage service for a later deployment.
-- Decide whether the admin form should accept uploaded files, image URLs, or both.
-- Keep image metadata in `product_images`, including the stored path or URL and alt text.
-- Add file type, file size, naming, and access validation before accepting uploads.
-- Connect stored images to the admin product form and the storefront product grid.
-
 ### 2026-12-10 15:11 +07 — Interface polish
 
 - Refreshed the color palette toward warm ivory, deep forest, muted sage, clay, and restrained terracotta accents.
 - Made the Save product button disabled and grey until all required product fields are valid.
 - Changed validation warnings and invalid input boxes to a bright red warning style.
 - Stabilized the SKU and price row by reserving validation-message space and aligning both fields consistently.
+- Added explanatory comments throughout `pages.go` for the account, admin, HTMX, category, product, validation, and slug logic.
+
+### 2026-12-10 15:22 +07 — Next implementation plan
+
+- Finish the Add an item feature.
+- Decide where product photos will be stored for the demo and later deployment.
+- Determine whether image storage changes the database design, especially the `product_images` fields and stored path or URL.
