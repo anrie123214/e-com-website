@@ -1,0 +1,65 @@
+{{define "admin-dashboard"}}
+<div class="admin-heading"><div><p class="eyebrow">Administrator workspace</p><h1>Make it<br><em>happen.</em></h1></div><p class="admin-intro">Manage the Luma store from one quiet place. Choose what you want to work on.</p></div>
+{{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+<div class="admin-options">
+    <a class="admin-option admin-option-sales" href="/admin/sales" hx-get="/admin/sales" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">01</span><strong>See sales</strong><small>Orders and revenue <span>↗</span></small></a>
+    <a class="admin-option admin-option-inventory" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">02</span><strong>See inventory</strong><small>Stock and availability <span>↗</span></small></a>
+    <a class="admin-option admin-option-add" href="/admin/products/new" hx-get="/admin/products/new" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">03</span><strong>Add an item</strong><small>Build the catalog <span>↗</span></small></a>
+</div>
+{{end}}
+
+{{define "admin-product-form"}}
+<a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a>
+<div class="admin-product-heading"><p class="eyebrow">Administrator workspace</p><h1>Add an <em>item.</em></h1><p>Add the name, image, description, and catalog details for a new product.</p></div>
+{{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+<div class="admin-layout">
+    <section class="admin-panel" aria-labelledby="product-form-heading">
+        <div class="admin-panel-heading"><p class="eyebrow">New product</p><h2 id="product-form-heading">Add an item</h2></div>
+        <form class="admin-form" action="/admin/products" method="post" hx-post="/admin/products" hx-target="#admin-content" hx-swap="innerHTML">
+            <div class="admin-field"><label for="product-name">Product name</label><input id="product-name" name="name" type="text" data-product-name value="{{.Product.Name}}" placeholder="Sunday mug" required><span class="field-error" id="product-name-error" role="alert"></span></div>
+            <div class="admin-field"><label for="product-description">Description</label><textarea id="product-description" name="description" rows="4" placeholder="Hand-thrown stoneware" required>{{.Product.Description}}</textarea></div>
+            <div class="admin-field"><label for="product-image">Image URL</label><input id="product-image" name="image_url" type="url" value="{{.Product.ImageURL}}" placeholder="https://…" required></div>
+            <div class="admin-field"><label for="product-category">Category</label><select id="product-category" name="parent_id" required hx-get="/admin/categories/children" hx-trigger="change" hx-target="#product-subcategory" hx-swap="innerHTML" hx-include="this"><option value="">Choose a category</option>{{range .Categories}}{{if eq .ParentName ""}}<option value="{{.ID}}"{{if eq .ID $.Product.ParentID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></div>
+            <div class="admin-field"><label for="product-subcategory">Subcategory</label><select id="product-subcategory" name="category_id" required><option value="">Choose a category first</option>{{range .Categories}}{{if and .ParentName (eq .ParentID $.Product.ParentID)}}<option value="{{.ID}}"{{if eq .ID $.Product.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></div>
+            <div class="admin-form-row"><div class="admin-field"><label for="product-sku">SKU</label><input id="product-sku" name="sku" type="text" data-product-sku value="{{.Product.SKU}}" placeholder="MUG-SUN-001" required><span class="field-error" id="product-sku-error" role="alert"></span></div><div class="admin-field"><label for="product-price">Price (₫)</label><input id="product-price" name="price" type="number" min="0" step="1" value="{{.Product.Price}}" placeholder="320000" required></div></div>
+            <button class="button button-dark admin-submit" type="submit" disabled>Save product <span>↗</span></button>
+        </form>
+    </section>
+</div>
+{{end}}
+
+{{define "admin-subcategory-options"}}<option value="">Choose a subcategory</option>{{range .Categories}}<option value="{{.ID}}">{{.Name}}</option>{{else}}<option value="">No subcategories available</option>{{end}}{{end}}
+
+{{define "admin-section"}}
+<div class="admin-section-main"><a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a><p class="eyebrow">{{.Title}}</p><h1>{{.Heading}}</h1><p>{{.Description}}</p></div>
+{{end}}
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Luma administrator dashboard.">
+    <title>Admin — Luma</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/htmax.js" defer></script>
+    <script src="/static/js/admin.js" defer></script>
+</head>
+<body class="admin-page">
+    <header class="site-header">
+        <div class="announcement">Luma admin workspace <span>·</span> {{.User.Email}}</div>
+        <nav class="nav shell" aria-label="Admin navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <div class="nav-actions">
+                <a class="login-back" href="/account">My account <span>↗</span></a>
+                <a class="login-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Dashboard <span>↗</span></a>
+                <form action="/logout" method="post"><button class="login-back admin-logout" type="submit">Log out <span>↗</span></button></form>
+            </div>
+        </nav>
+    </header>
+    <main id="admin-content" class="admin-main shell">
+        {{if eq .View "product"}}{{template "admin-product-form" .}}{{else if eq .View "sales"}}{{template "admin-section" .}}{{else if eq .View "inventory"}}{{template "admin-section" .}}{{else}}{{template "admin-dashboard" .}}{{end}}
+    </main>
+</body>
+</html>

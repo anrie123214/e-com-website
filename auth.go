@@ -30,6 +30,7 @@ type authenticatedUser struct {
 	ID       int64
 	Email    string
 	FullName string
+	IsAdmin  bool
 }
 
 type app struct {
@@ -205,6 +206,36 @@ func (a *app) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
+func (a *app) requireAdmin(next http.Handler) http.Handler {
+	return a.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := r.Context().Value(userContextKey{}).(authenticatedUser)
+		if !ok {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+
+		var isAdmin bool
+		err := a.db.QueryRowContext(r.Context(), `
+			SELECT EXISTS (
+				SELECT 1
+				FROM user_roles ur
+				JOIN roles role ON role.id = ur.role_id
+				WHERE ur.user_id = $1 AND role.name = 'ADMIN'
+			)`, user.ID).Scan(&isAdmin)
+		if err != nil {
+			log.Printf("check admin role: %v", err)
+			http.Error(w, "unable to verify administrator access", http.StatusInternalServerError)
+			return
+		}
+		if !isAdmin {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}))
+}
+
 type userContextKey struct{}
 
 func (a *app) currentUser(r *http.Request) (authenticatedUser, bool) {
@@ -215,13 +246,19 @@ func (a *app) currentUser(r *http.Request) (authenticatedUser, bool) {
 
 	var user authenticatedUser
 	err = a.db.QueryRowContext(r.Context(), `
-		SELECT u.id, u.email, u.full_name
+		SELECT u.id, u.email, u.full_name,
+		       EXISTS (
+			       SELECT 1
+			       FROM user_roles ur
+			       JOIN roles role ON role.id = ur.role_id
+			       WHERE ur.user_id = u.id AND role.name = 'ADMIN'
+		       )
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
 		  AND s.revoked_at IS NULL
 		  AND s.expires_at > NOW()
-		  AND u.is_active = TRUE`, hashToken(cookie.Value)).Scan(&user.ID, &user.Email, &user.FullName)
+		  AND u.is_active = TRUE`, hashToken(cookie.Value)).Scan(&user.ID, &user.Email, &user.FullName, &user.IsAdmin)
 	if err != nil {
 		return authenticatedUser{}, false
 	}

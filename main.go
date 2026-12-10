@@ -16,6 +16,7 @@ func main() {
 		"templates/pages/index.html",
 		"templates/pages/login.html",
 		"templates/pages/account.html",
+		"templates/pages/admin.html",
 		"templates/partials/product-grid.html",
 	))
 
@@ -32,6 +33,12 @@ func main() {
 	mux.HandleFunc("/login", store.login)
 	mux.HandleFunc("/logout", store.logout)
 	mux.Handle("/account", store.requireAuth(http.HandlerFunc(store.account)))
+	mux.Handle("/admin", store.requireAdmin(http.HandlerFunc(store.admin)))
+	mux.Handle("/admin/sales", store.requireAdmin(http.HandlerFunc(store.adminSales)))
+	mux.Handle("/admin/inventory", store.requireAdmin(http.HandlerFunc(store.adminInventory)))
+	mux.Handle("/admin/categories/children", store.requireAdmin(http.HandlerFunc(store.adminCategoryChildren)))
+	mux.Handle("/admin/products/new", store.requireAdmin(http.HandlerFunc(store.adminProductForm)))
+	mux.Handle("/admin/products", store.requireAdmin(http.HandlerFunc(store.createProduct)))
 	mux.HandleFunc("/", store.home)
 
 	log.Println("storefront running at http://localhost:8080")

@@ -46,3 +46,30 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Technology: Phones, Tablets, Chargers.
 - Added `sql/seed/000003_categories.sql` to seed this hierarchy idempotently.
 - Added explicit connection-pool limits and a five-second startup database ping timeout.
+- Built an admin-only `/admin` workspace with category browsing and transactional product creation for products, images, and variants.
+- Restricted product assignment to child categories; top-level categories are used only as parent collections.
+- Changed `/admin` into a dashboard with three options: see sales, see inventory, and add an item. Product entry now lives at `/admin/products/new`.
+- Product slugs are now generated automatically from the product name, and product names reject special characters.
+- Consolidated the admin views into one shared HTML shell with a navbar and HTMX swaps for the dashboard, product form, sales, and inventory views.
+- Added sticky admin navigation and HTMX back-to-dashboard buttons on the product, sales, and inventory views.
+- Updated the admin navigation to hide while scrolling down and reappear while scrolling up.
+- Product entry now requires selecting a top-level category first; HTMX then loads its child categories into the subcategory field, and the server rejects parent categories as product assignments.
+- Tidied product input handling so failed submissions return to the HTMX form with the entered values preserved and an inline validation message.
+- Added SKU validation: only uppercase letters, numbers, and hyphens are accepted, with invalid input shown in red.
+
+### 2026-12-10 14:58 +07 — Next session plan
+
+Tomorrow we will work out how product image storage should work before adding more admin features:
+
+- Decide between local filesystem storage for the demo and an object-storage service for a later deployment.
+- Decide whether the admin form should accept uploaded files, image URLs, or both.
+- Keep image metadata in `product_images`, including the stored path or URL and alt text.
+- Add file type, file size, naming, and access validation before accepting uploads.
+- Connect stored images to the admin product form and the storefront product grid.
+
+### 2026-12-10 15:11 +07 — Interface polish
+
+- Refreshed the color palette toward warm ivory, deep forest, muted sage, clay, and restrained terracotta accents.
+- Made the Save product button disabled and grey until all required product fields are valid.
+- Changed validation warnings and invalid input boxes to a bright red warning style.
+- Stabilized the SKU and price row by reserving validation-message space and aligning both fields consistently.

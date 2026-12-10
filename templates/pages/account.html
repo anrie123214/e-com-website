@@ -19,6 +19,7 @@
         <p class="eyebrow">Your Luma account</p>
         <h1>Welcome back,<br><em>{{.FullName}}.</em></h1>
         <p class="account-email">Signed in as {{.Email}}</p>
+        {{if .IsAdmin}}<p><a class="button button-dark" href="/admin">Open admin workspace <span>↗</span></a></p>{{end}}
         <a class="button button-dark" href="/#shop">Continue shopping <span>↗</span></a>
     </main>
     <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="/#shop">Shop</a><a href="/#story">Contact</a><a href="/#collections">Instagram</a></div></footer>
