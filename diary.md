@@ -45,3 +45,4 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Clothes: Tops, Bottoms, Accessories.
 - Technology: Phones, Tablets, Chargers.
 - Added `sql/seed/000003_categories.sql` to seed this hierarchy idempotently.
+- Added explicit connection-pool limits and a five-second startup database ping timeout.
