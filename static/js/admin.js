@@ -19,8 +19,9 @@
         const nameError = root.querySelector?.('#product-name-error');
         const skuInput = root.querySelector?.('[data-product-sku]');
         const skuError = root.querySelector?.('#product-sku-error');
+        const imagesInput = root.querySelector?.('[name="images"]');
         const submitButton = root.querySelector?.('.admin-submit');
-        if (!form || !nameInput || !nameError || !skuInput || !skuError || !submitButton || form.dataset.validationBound) return;
+        if (!form || !nameInput || !nameError || !skuInput || !skuError || !imagesInput || !submitButton || form.dataset.validationBound) return;
 
         form.dataset.validationBound = 'true';
         const validateName = () => {
@@ -45,14 +46,16 @@
 
         const updateSubmitState = () => {
             const description = form.querySelector('[name="description"]');
-            const image = form.querySelector('[name="image_url"]');
             const parent = form.querySelector('[name="parent_id"]');
             const category = form.querySelector('[name="category_id"]');
             const price = form.querySelector('[name="price"]');
+            const imageCount = imagesInput.files?.length ?? 0;
+            const descriptionLength = description?.value ? [...description.value.trim()].length : 0;
             const ready = validateNameValue(nameInput.value) &&
                 validateSKUValue(skuInput.value) &&
                 description?.value.trim() &&
-                image?.checkValidity() &&
+                descriptionLength <= 500 &&
+                imageCount > 0 &&
                 parent?.value &&
                 category?.value &&
                 price?.value !== '' &&
@@ -87,5 +90,6 @@
     };
 
     bindProductForm(document);
-    document.addEventListener('htmx:afterSwap', (event) => bindProductForm(event.target));
+    document.addEventListener('htmx:after:swap', () => bindProductForm(document));
+    document.addEventListener('htmx:after:process', () => bindProductForm(document));
 })();

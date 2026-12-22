@@ -36,6 +36,7 @@ type authenticatedUser struct {
 type app struct {
 	db           *sql.DB
 	tmpl         *template.Template
+	r2           *r2Store
 	cookieSecure bool
 }
 

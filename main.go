@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"html/template"
 	"log"
 	"net/http"
@@ -9,6 +10,11 @@ import (
 
 func main() {
 	if err := loadDotEnv(".env"); err != nil {
+		log.Fatal(err)
+	}
+
+	r2, err := newR2Store(context.Background())
+	if err != nil {
 		log.Fatal(err)
 	}
 
@@ -26,7 +32,7 @@ func main() {
 	}
 	defer db.Close()
 
-	store := &app{db: db, tmpl: tmpl, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
+	store := &app{db: db, tmpl: tmpl, r2: r2, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	mux.HandleFunc("/partials/products", store.products)
@@ -36,6 +42,7 @@ func main() {
 	mux.Handle("/admin", store.requireAdmin(http.HandlerFunc(store.admin)))
 	mux.Handle("/admin/sales", store.requireAdmin(http.HandlerFunc(store.adminSales)))
 	mux.Handle("/admin/inventory", store.requireAdmin(http.HandlerFunc(store.adminInventory)))
+	mux.Handle("/admin/products/delete", store.requireAdmin(http.HandlerFunc(store.deleteProduct)))
 	mux.Handle("/admin/categories/children", store.requireAdmin(http.HandlerFunc(store.adminCategoryChildren)))
 	mux.Handle("/admin/products/new", store.requireAdmin(http.HandlerFunc(store.adminProductForm)))
 	mux.Handle("/admin/products", store.requireAdmin(http.HandlerFunc(store.createProduct)))

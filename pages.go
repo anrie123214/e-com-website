@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // adminCategory is a category option used by the administrator forms.
@@ -23,7 +26,6 @@ type adminCategory struct {
 type productFormValues struct {
 	Name        string
 	Description string
-	ImageURL    string
 	ParentID    int64
 	CategoryID  int64
 	SKU         string
@@ -35,6 +37,7 @@ type productFormValues struct {
 type adminPageData struct {
 	User        authenticatedUser
 	Categories  []adminCategory
+	Inventory   []adminInventoryProduct
 	Notice      string
 	Error       string
 	View        string
@@ -43,6 +46,22 @@ type adminPageData struct {
 	Description string
 	Product     productFormValues
 }
+
+type adminInventoryProduct struct {
+	ID               int64
+	Name             string
+	Description      string
+	Category         string
+	Subcategory      string
+	SKU              string
+	Price            string
+	QuantityOnHand   int
+	ReservedQuantity int
+	ImageURL         string
+	ImageAlt         string
+}
+
+const maxProductDescriptionLength = 500
 
 func (a *app) account(w http.ResponseWriter, r *http.Request) {
 	// Render the signed-in account page using the user placed in the request
@@ -114,8 +133,193 @@ func (a *app) adminSales(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) adminInventory(w http.ResponseWriter, r *http.Request) {
-	// Serve the inventory view placeholder until stock reporting is implemented.
-	a.renderAdminSection(w, r, "Inventory", "Stock levels and product availability will live here.", "Inventory data will be connected to the inventories table next.")
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
+	data := adminPageData{User: user, Notice: r.URL.Query().Get("deleted"), View: "inventory"}
+	if err := a.loadAdminInventory(r, &data); err != nil {
+		log.Printf("load admin inventory: %v", err)
+		http.Error(w, "unable to load inventory", http.StatusInternalServerError)
+		return
+	}
+	if isHTMXRequest(r) {
+		if err := a.tmpl.ExecuteTemplate(w, "admin-inventory", data); err != nil {
+			log.Printf("render admin inventory partial: %v", err)
+			http.Error(w, "unable to render inventory", http.StatusInternalServerError)
+		}
+		return
+	}
+	if err := a.tmpl.ExecuteTemplate(w, "admin.html", data); err != nil {
+		log.Printf("render admin inventory: %v", err)
+		http.Error(w, "unable to render inventory", http.StatusInternalServerError)
+	}
+}
+
+func (a *app) loadAdminInventory(r *http.Request, data *adminPageData) error {
+	rows, err := a.db.QueryContext(r.Context(), `
+		SELECT p.id,
+		       p.name,
+		       COALESCE(p.description, ''),
+		       COALESCE(parent.name, ''),
+		       category.name,
+		       COALESCE(variant.sku, ''),
+		       COALESCE(TO_CHAR(variant.price, 'FM999G999G999G999') || '₫', ''),
+		       COALESCE(inventory.quantity_on_hand, 0),
+		       COALESCE(inventory.reserved_quantity, 0),
+		       COALESCE(image.image_url, ''),
+		       COALESCE(image.alt_text, p.name)
+		FROM products p
+		JOIN categories category ON category.id = p.category_id
+		LEFT JOIN categories parent ON parent.id = category.parent_id
+		LEFT JOIN LATERAL (
+			SELECT id, sku, price
+			FROM product_variants
+			WHERE product_id = p.id AND is_active
+			ORDER BY id
+			LIMIT 1
+		) variant ON TRUE
+		LEFT JOIN inventories inventory ON inventory.variant_id = variant.id
+		LEFT JOIN LATERAL (
+			SELECT image_url, alt_text
+			FROM product_images
+			WHERE product_id = p.id
+			ORDER BY is_primary DESC, sort_order, id
+			LIMIT 1
+		) image ON TRUE
+		WHERE p.is_active
+		ORDER BY p.created_at DESC`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var item adminInventoryProduct
+		if err := rows.Scan(
+			&item.ID,
+			&item.Name,
+			&item.Description,
+			&item.Category,
+			&item.Subcategory,
+			&item.SKU,
+			&item.Price,
+			&item.QuantityOnHand,
+			&item.ReservedQuantity,
+			&item.ImageURL,
+			&item.ImageAlt,
+		); err != nil {
+			return err
+		}
+		data.Inventory = append(data.Inventory, item)
+	}
+	return rows.Err()
+}
+
+func (a *app) deleteProduct(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid product form", http.StatusBadRequest)
+		return
+	}
+	productID, err := strconv.ParseInt(r.FormValue("product_id"), 10, 64)
+	if err != nil || productID <= 0 {
+		http.Error(w, "invalid product", http.StatusBadRequest)
+		return
+	}
+
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		log.Printf("begin product removal: %v", err)
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.QueryContext(r.Context(), `
+		SELECT object_key
+		FROM product_images
+		WHERE product_id = $1 AND object_key IS NOT NULL
+		FOR UPDATE`, productID)
+	if err != nil {
+		log.Printf("load product image keys: %v", err)
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+	var objectKeys []string
+	for rows.Next() {
+		var objectKey string
+		if err := rows.Scan(&objectKey); err != nil {
+			rows.Close()
+			http.Error(w, "unable to remove product", http.StatusInternalServerError)
+			return
+		}
+		objectKeys = append(objectKeys, objectKey)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+	rows.Close()
+
+	var removedProductID int64
+	err = tx.QueryRowContext(r.Context(), `
+		UPDATE products
+		SET is_active = FALSE, updated_at = NOW()
+		WHERE id = $1 AND is_active
+		RETURNING id`, productID).Scan(&removedProductID)
+	if err != nil {
+		log.Printf("deactivate product: %v", err)
+		http.Error(w, "product not found", http.StatusNotFound)
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `UPDATE product_variants SET is_active = FALSE, updated_at = NOW() WHERE product_id = $1`, productID); err != nil {
+		log.Printf("deactivate product variants: %v", err)
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `DELETE FROM product_images WHERE product_id = $1`, productID); err != nil {
+		log.Printf("remove product image metadata: %v", err)
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		log.Printf("commit product removal: %v", err)
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+
+	cleanupContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, objectKey := range objectKeys {
+		if err := a.r2.deleteObject(cleanupContext, objectKey); err != nil {
+			log.Printf("delete R2 object %s: %v", objectKey, err)
+		}
+	}
+
+	if isHTMXRequest(r) {
+		user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
+		data := adminPageData{User: user, Notice: "Product removed", View: "inventory"}
+		if err := a.loadAdminInventory(r, &data); err != nil {
+			log.Printf("reload admin inventory: %v", err)
+			http.Error(w, "unable to reload inventory", http.StatusInternalServerError)
+			return
+		}
+		if err := a.tmpl.ExecuteTemplate(w, "admin-inventory", data); err != nil {
+			log.Printf("render updated admin inventory: %v", err)
+			http.Error(w, "unable to render inventory", http.StatusInternalServerError)
+		}
+		return
+	}
+	http.Redirect(w, r, "/admin/inventory?"+url.Values{"deleted": []string{"Product removed"}}.Encode(), http.StatusSeeOther)
 }
 
 func (a *app) renderAdminSection(w http.ResponseWriter, r *http.Request, title, heading, description string) {
@@ -217,14 +421,15 @@ func (a *app) adminCategoryChildren(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
-	// Validate the submitted product, then save the product, primary image, and
-	// first variant together in one transaction.
+	// Validate the submitted product, upload its images to R2, then save the
+	// product, image metadata, and first variant together in one transaction.
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if err := r.ParseForm(); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, int64(maxProductImageSize*maxProductImages+2<<20))
+	if err := r.ParseMultipartForm(int64(maxProductImageSize * maxProductImages)); err != nil {
 		http.Error(w, "invalid product form", http.StatusBadRequest)
 		return
 	}
@@ -232,12 +437,30 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 	form := productFormValues{
 		Name:        strings.TrimSpace(r.FormValue("name")),
 		Description: strings.TrimSpace(r.FormValue("description")),
-		ImageURL:    strings.TrimSpace(r.FormValue("image_url")),
 		SKU:         strings.TrimSpace(r.FormValue("sku")),
 		Price:       strings.TrimSpace(r.FormValue("price")),
 	}
 	form.ParentID, _ = strconv.ParseInt(r.FormValue("parent_id"), 10, 64)
 	form.CategoryID, _ = strconv.ParseInt(r.FormValue("category_id"), 10, 64)
+	if utf8.RuneCountInString(form.Description) > maxProductDescriptionLength {
+		a.renderProductFormError(w, r, form, "Description must be 500 characters or fewer.", http.StatusUnprocessableEntity)
+		return
+	}
+	imageHeaders := r.MultipartForm.File["images"]
+	if len(imageHeaders) == 0 {
+		a.renderProductFormError(w, r, form, "Choose at least one product image.", http.StatusUnprocessableEntity)
+		return
+	}
+	if len(imageHeaders) > maxProductImages {
+		a.renderProductFormError(w, r, form, "You can upload up to six product images.", http.StatusUnprocessableEntity)
+		return
+	}
+	for _, header := range imageHeaders {
+		if header.Size <= 0 || header.Size > maxProductImageSize {
+			a.renderProductFormError(w, r, form, "Each product image must be smaller than 8 MB.", http.StatusUnprocessableEntity)
+			return
+		}
+	}
 
 	// Derive the slug from the product name instead of accepting a separate
 	// slug field from the administrator.
@@ -252,7 +475,7 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 		a.renderProductFormError(w, r, form, "SKU may contain only uppercase letters, numbers, and hyphens.", http.StatusUnprocessableEntity)
 		return
 	}
-	if slug == "" || form.Description == "" || form.ImageURL == "" || form.SKU == "" || form.CategoryID == 0 || priceErr != nil || price < 0 {
+	if slug == "" || form.Description == "" || form.SKU == "" || form.CategoryID == 0 || priceErr != nil || price < 0 {
 		a.renderProductFormError(w, r, form, "Please complete every product field with a valid value.", http.StatusUnprocessableEntity)
 		return
 	}
@@ -266,6 +489,20 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	uploadedImages := make([]uploadedImage, 0, len(imageHeaders))
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
+		cleanupContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, image := range uploadedImages {
+			if err := a.r2.deleteObject(cleanupContext, image.ObjectKey); err != nil {
+				log.Printf("clean up R2 object %s: %v", image.ObjectKey, err)
+			}
+		}
+	}()
 
 	var productID int64
 	err = tx.QueryRowContext(r.Context(), `
@@ -280,12 +517,29 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := tx.ExecContext(r.Context(), `
-		INSERT INTO product_images (product_id, image_url, alt_text, is_primary)
-		VALUES ($1, $2, $3, TRUE)`, productID, form.ImageURL, name); err != nil {
-		log.Printf("insert product image: %v", err)
-		a.renderProductFormError(w, r, form, "Unable to save the product image.", http.StatusUnprocessableEntity)
-		return
+	for index, header := range imageHeaders {
+		file, err := header.Open()
+		if err != nil {
+			log.Printf("open product image: %v", err)
+			a.renderProductFormError(w, r, form, "Unable to read one of the product images.", http.StatusUnprocessableEntity)
+			return
+		}
+		image, uploadErr := a.r2.uploadProductImage(r.Context(), productID, file, header)
+		_ = file.Close()
+		if uploadErr != nil {
+			log.Printf("upload product image: %v", uploadErr)
+			a.renderProductFormError(w, r, form, uploadErr.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		uploadedImages = append(uploadedImages, image)
+		if _, err := tx.ExecContext(r.Context(), `
+			INSERT INTO product_images (product_id, image_url, object_key, content_type, file_size_bytes, alt_text, sort_order, is_primary)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			productID, image.ImageURL, image.ObjectKey, image.ContentType, image.Size, name, index, index == 0); err != nil {
+			log.Printf("insert product image: %v", err)
+			a.renderProductFormError(w, r, form, "Unable to save the product image.", http.StatusUnprocessableEntity)
+			return
+		}
 	}
 	if _, err := tx.ExecContext(r.Context(), `
 		INSERT INTO product_variants (product_id, sku, price)
@@ -299,6 +553,7 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unable to create product", http.StatusInternalServerError)
 		return
 	}
+	committed = true
 
 	if isHTMXRequest(r) {
 		user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)

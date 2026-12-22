@@ -65,3 +65,14 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Finish the Add an item feature.
 - Decide where product photos will be stored for the demo and later deployment.
 - Determine whether image storage changes the database design, especially the `product_images` fields and stored path or URL.
+
+### 2026-12-22 — R2 catalog and inventory
+
+- Added `sql/migration/002_add_three_columns_to_product_images.sql` with R2 object keys, processed content types, and processed file sizes for product images.
+- Configured the Go application to use Cloudflare R2 through its S3-compatible API and the `files/` object prefix in the `e-com-project` bucket.
+- Finished the Add an item feature with multipart image uploads, image validation, square cropping, resizing to a maximum of 1200×1200 without upscaling, and JPEG conversion before upload.
+- Connected uploaded product images to PostgreSQL metadata and the storefront’s database-backed catalog.
+- Added product description protection at the website and server layers with a 500-character maximum.
+- Fixed HTMX form validation binding so the Save product button works when the form is loaded dynamically.
+- Added safe product removal from inventory: products are deactivated, variants are deactivated, image metadata is removed, and associated R2 objects are deleted.
+- Added image processing, template parsing, and application tests; `go test ./...` passes.
