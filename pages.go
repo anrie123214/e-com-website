@@ -24,27 +24,30 @@ type adminCategory struct {
 // productFormValues holds the raw product form values so they can be
 // redisplayed when validation fails.
 type productFormValues struct {
-	Name        string
-	Description string
-	ParentID    int64
-	CategoryID  int64
-	SKU         string
-	Price       string
+	Name             string
+	Description      string
+	ParentID         int64
+	CategoryID       int64
+	SKU              string
+	Price            string
+	QuantityOnHand   string
+	ReservedQuantity string
 }
 
 // adminPageData is the shared view model for the admin shell and its HTMX
 // partials.
 type adminPageData struct {
-	User        authenticatedUser
-	Categories  []adminCategory
-	Inventory   []adminInventoryProduct
-	Notice      string
-	Error       string
-	View        string
-	Title       string
-	Heading     string
-	Description string
-	Product     productFormValues
+	User              authenticatedUser
+	Categories        []adminCategory
+	Inventory         []adminInventoryProduct
+	NotificationCount int
+	Notice            string
+	Error             string
+	View              string
+	Title             string
+	Heading           string
+	Description       string
+	Product           productFormValues
 }
 
 type adminInventoryProduct struct {
@@ -88,6 +91,11 @@ func (a *app) admin(w http.ResponseWriter, r *http.Request) {
 
 	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 	data := adminPageData{User: user, Notice: r.URL.Query().Get("created"), View: "dashboard"}
+	if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+		log.Printf("load admin notification count: %v", err)
+		http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+		return
+	}
 	templateName := "admin.html"
 	if isHTMXRequest(r) {
 		templateName = "admin-dashboard"
@@ -109,6 +117,11 @@ func (a *app) adminProductForm(w http.ResponseWriter, r *http.Request) {
 
 	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 	data := adminPageData{User: user, Notice: r.URL.Query().Get("created"), View: "product"}
+	if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+		log.Printf("load admin notification count: %v", err)
+		http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+		return
+	}
 	if err := a.loadAdminCategories(r, &data); err != nil {
 		log.Printf("load admin categories: %v", err)
 		http.Error(w, "unable to load product form", http.StatusInternalServerError)
@@ -141,6 +154,11 @@ func (a *app) adminInventory(w http.ResponseWriter, r *http.Request) {
 
 	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 	data := adminPageData{User: user, Notice: r.URL.Query().Get("deleted"), View: "inventory"}
+	if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+		log.Printf("load admin notification count: %v", err)
+		http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+		return
+	}
 	if err := a.loadAdminInventory(r, &data); err != nil {
 		log.Printf("load admin inventory: %v", err)
 		http.Error(w, "unable to load inventory", http.StatusInternalServerError)
@@ -219,6 +237,17 @@ func (a *app) loadAdminInventory(r *http.Request, data *adminPageData) error {
 	return rows.Err()
 }
 
+func (a *app) loadAdminNotificationCount(ctx context.Context, data *adminPageData) error {
+	return a.db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM inventories inventory
+		JOIN product_variants variant ON variant.id = inventory.variant_id
+		JOIN products product ON product.id = variant.product_id
+		WHERE product.is_active
+		  AND inventory.reserved_quantity > 0
+		  AND inventory.reserved_quantity >= inventory.quantity_on_hand`).Scan(&data.NotificationCount)
+}
+
 func (a *app) deleteProduct(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
@@ -270,21 +299,74 @@ func (a *app) deleteProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 
-	var removedProductID int64
-	err = tx.QueryRowContext(r.Context(), `
-		UPDATE products
-		SET is_active = FALSE, updated_at = NOW()
-		WHERE id = $1 AND is_active
-		RETURNING id`, productID).Scan(&removedProductID)
-	if err != nil {
-		log.Printf("deactivate product: %v", err)
+	var productExists bool
+	if err := tx.QueryRowContext(r.Context(), `SELECT EXISTS (SELECT 1 FROM products WHERE id = $1)`, productID).Scan(&productExists); err != nil {
+		log.Printf("check product: %v", err)
+		http.Error(w, "unable to remove product", http.StatusInternalServerError)
+		return
+	}
+	if !productExists {
 		http.Error(w, "product not found", http.StatusNotFound)
 		return
 	}
-	if _, err := tx.ExecContext(r.Context(), `UPDATE product_variants SET is_active = FALSE, updated_at = NOW() WHERE product_id = $1`, productID); err != nil {
-		log.Printf("deactivate product variants: %v", err)
+
+	var hasHistory bool
+	err = tx.QueryRowContext(r.Context(), `
+		SELECT EXISTS (
+			SELECT 1
+			FROM order_items oi
+			JOIN product_variants pv ON pv.id = oi.variant_id
+			WHERE pv.product_id = $1
+		) OR EXISTS (
+			SELECT 1
+			FROM stock_movements sm
+			JOIN product_variants pv ON pv.id = sm.variant_id
+			WHERE pv.product_id = $1
+		)`, productID).Scan(&hasHistory)
+	if err != nil {
+		log.Printf("check product history: %v", err)
 		http.Error(w, "unable to remove product", http.StatusInternalServerError)
 		return
+	}
+
+	notice := "Product removed"
+	if hasHistory {
+		// Preserve products referenced by orders or stock movements so those
+		// historical records remain valid. The product is still removed from
+		// the active catalog.
+		if _, err := tx.ExecContext(r.Context(), `UPDATE products SET is_active = FALSE, updated_at = NOW() WHERE id = $1 AND is_active`, productID); err != nil {
+			log.Printf("archive product: %v", err)
+			http.Error(w, "unable to remove product", http.StatusInternalServerError)
+			return
+		}
+		if _, err := tx.ExecContext(r.Context(), `UPDATE product_variants SET is_active = FALSE, updated_at = NOW() WHERE product_id = $1`, productID); err != nil {
+			log.Printf("archive product variants: %v", err)
+			http.Error(w, "unable to remove product", http.StatusInternalServerError)
+			return
+		}
+		notice = "Product archived because it has order history"
+	} else {
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM cart_items WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = $1)`, productID); err != nil {
+			log.Printf("remove product cart items: %v", err)
+			http.Error(w, "unable to remove product", http.StatusInternalServerError)
+			return
+		}
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM inventories WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = $1)`, productID); err != nil {
+			log.Printf("remove product inventory: %v", err)
+			http.Error(w, "unable to remove product", http.StatusInternalServerError)
+			return
+		}
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM product_variants WHERE product_id = $1`, productID); err != nil {
+			log.Printf("remove product variants: %v", err)
+			http.Error(w, "unable to remove product", http.StatusInternalServerError)
+			return
+		}
+		var removedProductID int64
+		if err := tx.QueryRowContext(r.Context(), `DELETE FROM products WHERE id = $1 RETURNING id`, productID).Scan(&removedProductID); err != nil {
+			log.Printf("remove product: %v", err)
+			http.Error(w, "product not found", http.StatusNotFound)
+			return
+		}
 	}
 	if _, err := tx.ExecContext(r.Context(), `DELETE FROM product_images WHERE product_id = $1`, productID); err != nil {
 		log.Printf("remove product image metadata: %v", err)
@@ -307,7 +389,12 @@ func (a *app) deleteProduct(w http.ResponseWriter, r *http.Request) {
 
 	if isHTMXRequest(r) {
 		user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
-		data := adminPageData{User: user, Notice: "Product removed", View: "inventory"}
+		data := adminPageData{User: user, Notice: notice, View: "inventory"}
+		if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+			log.Printf("load admin notification count: %v", err)
+			http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+			return
+		}
 		if err := a.loadAdminInventory(r, &data); err != nil {
 			log.Printf("reload admin inventory: %v", err)
 			http.Error(w, "unable to reload inventory", http.StatusInternalServerError)
@@ -319,7 +406,7 @@ func (a *app) deleteProduct(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	http.Redirect(w, r, "/admin/inventory?"+url.Values{"deleted": []string{"Product removed"}}.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/inventory?"+url.Values{"deleted": []string{notice}}.Encode(), http.StatusSeeOther)
 }
 
 func (a *app) renderAdminSection(w http.ResponseWriter, r *http.Request, title, heading, description string) {
@@ -333,6 +420,11 @@ func (a *app) renderAdminSection(w http.ResponseWriter, r *http.Request, title, 
 
 	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 	data := adminPageData{User: user, View: strings.ToLower(title), Title: title, Heading: heading, Description: description}
+	if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+		log.Printf("load admin notification count: %v", err)
+		http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+		return
+	}
 	if isHTMXRequest(r) {
 		if err := a.tmpl.ExecuteTemplate(w, "admin-section", data); err != nil {
 			log.Printf("render admin %s partial: %v", strings.ToLower(title), err)
@@ -435,10 +527,12 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	form := productFormValues{
-		Name:        strings.TrimSpace(r.FormValue("name")),
-		Description: strings.TrimSpace(r.FormValue("description")),
-		SKU:         strings.TrimSpace(r.FormValue("sku")),
-		Price:       strings.TrimSpace(r.FormValue("price")),
+		Name:             strings.TrimSpace(r.FormValue("name")),
+		Description:      strings.TrimSpace(r.FormValue("description")),
+		SKU:              strings.TrimSpace(r.FormValue("sku")),
+		Price:            strings.TrimSpace(r.FormValue("price")),
+		QuantityOnHand:   strings.TrimSpace(r.FormValue("quantity_on_hand")),
+		ReservedQuantity: strings.TrimSpace(r.FormValue("reserved_quantity")),
 	}
 	form.ParentID, _ = strconv.ParseInt(r.FormValue("parent_id"), 10, 64)
 	form.CategoryID, _ = strconv.ParseInt(r.FormValue("category_id"), 10, 64)
@@ -467,12 +561,22 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 	name := form.Name
 	slug := slugify(name)
 	price, priceErr := strconv.ParseInt(form.Price, 10, 64)
+	quantityOnHand, quantityOnHandErr := strconv.ParseInt(form.QuantityOnHand, 10, 32)
+	reservedQuantity, reservedQuantityErr := strconv.ParseInt(form.ReservedQuantity, 10, 32)
 	if !validProductName(name) {
 		a.renderProductFormError(w, r, form, "Product name may contain only letters, numbers, and spaces.", http.StatusUnprocessableEntity)
 		return
 	}
 	if !validSKU(form.SKU) {
 		a.renderProductFormError(w, r, form, "SKU may contain only uppercase letters, numbers, and hyphens.", http.StatusUnprocessableEntity)
+		return
+	}
+	if quantityOnHandErr != nil || reservedQuantityErr != nil || quantityOnHand <= 0 || reservedQuantity <= 0 {
+		a.renderProductFormError(w, r, form, "Quantity on hand and reserved quantity must both be greater than zero.", http.StatusUnprocessableEntity)
+		return
+	}
+	if reservedQuantity > quantityOnHand {
+		a.renderProductFormError(w, r, form, "Reserved quantity cannot be greater than quantity on hand.", http.StatusUnprocessableEntity)
 		return
 	}
 	if slug == "" || form.Description == "" || form.SKU == "" || form.CategoryID == 0 || priceErr != nil || price < 0 {
@@ -541,11 +645,20 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := tx.ExecContext(r.Context(), `
+	var variantID int64
+	if err := tx.QueryRowContext(r.Context(), `
 		INSERT INTO product_variants (product_id, sku, price)
-		VALUES ($1, $2, $3)`, productID, form.SKU, price); err != nil {
+		VALUES ($1, $2, $3)
+		RETURNING id`, productID, form.SKU, price).Scan(&variantID); err != nil {
 		log.Printf("insert product variant: %v", err)
 		a.renderProductFormError(w, r, form, "Unable to save the product variant. Check that the SKU is unique.", http.StatusUnprocessableEntity)
+		return
+	}
+	if _, err := tx.ExecContext(r.Context(), `
+		INSERT INTO inventories (variant_id, quantity_on_hand, reserved_quantity)
+		VALUES ($1, $2, $3)`, variantID, quantityOnHand, reservedQuantity); err != nil {
+		log.Printf("insert product inventory: %v", err)
+		a.renderProductFormError(w, r, form, "Unable to initialize product inventory.", http.StatusUnprocessableEntity)
 		return
 	}
 	if err := tx.Commit(); err != nil {
@@ -558,6 +671,11 @@ func (a *app) createProduct(w http.ResponseWriter, r *http.Request) {
 	if isHTMXRequest(r) {
 		user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 		data := adminPageData{User: user, Notice: "Product added", View: "dashboard"}
+		if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+			log.Printf("load admin notification count: %v", err)
+			http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+			return
+		}
 		if err := a.tmpl.ExecuteTemplate(w, "admin-dashboard", data); err != nil {
 			log.Printf("render admin dashboard partial: %v", err)
 			http.Error(w, "unable to render admin dashboard", http.StatusInternalServerError)
@@ -573,6 +691,13 @@ func (a *app) renderProductFormError(w http.ResponseWriter, r *http.Request, for
 	// HTMX errors use status 200 so the fragment is still swapped into the page.
 	user, _ := r.Context().Value(userContextKey{}).(authenticatedUser)
 	data := adminPageData{User: user, Error: message, View: "product", Product: form}
+	if !isHTMXRequest(r) {
+		if err := a.loadAdminNotificationCount(r.Context(), &data); err != nil {
+			log.Printf("load admin notification count: %v", err)
+			http.Error(w, "unable to load admin notifications", http.StatusInternalServerError)
+			return
+		}
+	}
 	if err := a.loadAdminCategories(r, &data); err != nil {
 		log.Printf("reload product form: %v", err)
 		http.Error(w, "unable to reload product form", http.StatusInternalServerError)

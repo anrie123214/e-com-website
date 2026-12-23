@@ -1,6 +1,7 @@
 {{define "admin-dashboard"}}
 <div class="admin-heading"><div><p class="eyebrow">Administrator workspace</p><h1>Make it<br><em>happen.</em></h1></div><p class="admin-intro">Manage the Luma store from one quiet place. Choose what you want to work on.</p></div>
 {{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+{{if .NotificationCount}}<p class="admin-alert" role="status"><strong>{{.NotificationCount}}</strong> inventory {{if eq .NotificationCount 1}}alert{{else}}alerts{{end}}: reserved stock has reached its available quantity. <a href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Review inventory</a></p>{{end}}
 <div class="admin-options">
     <a class="admin-option admin-option-sales" href="/admin/sales" hx-get="/admin/sales" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">01</span><strong>See sales</strong><small>Orders and revenue <span>↗</span></small></a>
     <a class="admin-option admin-option-inventory" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">02</span><strong>See inventory</strong><small>Stock and availability <span>↗</span></small></a>
@@ -23,6 +24,7 @@
             <div class="admin-field"><label for="product-category">Category</label><select id="product-category" name="parent_id" required hx-get="/admin/categories/children" hx-trigger="change" hx-target="#product-subcategory" hx-swap="innerHTML" hx-include="this"><option value="">Choose a category</option>{{range .Categories}}{{if eq .ParentName ""}}<option value="{{.ID}}"{{if eq .ID $.Product.ParentID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></div>
             <div class="admin-field"><label for="product-subcategory">Subcategory</label><select id="product-subcategory" name="category_id" required><option value="">Choose a category first</option>{{range .Categories}}{{if and .ParentName (eq .ParentID $.Product.ParentID)}}<option value="{{.ID}}"{{if eq .ID $.Product.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></div>
             <div class="admin-form-row"><div class="admin-field"><label for="product-sku">SKU</label><input id="product-sku" name="sku" type="text" data-product-sku value="{{.Product.SKU}}" placeholder="MUG-SUN-001" required><span class="field-error" id="product-sku-error" role="alert"></span></div><div class="admin-field"><label for="product-price">Price (₫)</label><input id="product-price" name="price" type="number" min="0" step="1" value="{{.Product.Price}}" placeholder="320000" required></div></div>
+            <div class="admin-form-row"><div class="admin-field"><label for="quantity-on-hand">Quantity on hand</label><input id="quantity-on-hand" name="quantity_on_hand" type="number" min="1" step="1" value="{{.Product.QuantityOnHand}}" placeholder="10" required><small>Must be greater than zero.</small></div><div class="admin-field"><label for="reserved-quantity">Reserved quantity</label><input id="reserved-quantity" name="reserved_quantity" type="number" min="1" step="1" value="{{.Product.ReservedQuantity}}" placeholder="1" required><small>Cannot exceed quantity on hand.</small></div></div>
             <button class="button button-dark admin-submit" type="submit" disabled>Save product <span>↗</span></button>
         </form>
     </section>
@@ -70,7 +72,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Luma administrator dashboard.">
     <title>Admin — Luma</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v=4">
     <script src="/static/js/htmax.js" defer></script>
     <script src="/static/js/admin.js?v=3" defer></script>
 </head>
@@ -82,6 +84,7 @@
             <div class="nav-actions">
                 <a class="login-back" href="/account">My account <span>↗</span></a>
                 <a class="login-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Dashboard <span>↗</span></a>
+                <a class="login-back admin-notifications" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true" aria-label="Inventory alerts">Alerts{{if .NotificationCount}} <span class="notification-count">{{.NotificationCount}}</span>{{end}}</a>
                 <form action="/logout" method="post"><button class="login-back admin-logout" type="submit">Log out <span>↗</span></button></form>
             </div>
         </nav>

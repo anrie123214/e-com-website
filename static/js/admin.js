@@ -49,8 +49,15 @@
             const parent = form.querySelector('[name="parent_id"]');
             const category = form.querySelector('[name="category_id"]');
             const price = form.querySelector('[name="price"]');
+            const quantityOnHand = form.querySelector('[name="quantity_on_hand"]');
+            const reservedQuantity = form.querySelector('[name="reserved_quantity"]');
             const imageCount = imagesInput.files?.length ?? 0;
             const descriptionLength = description?.value ? [...description.value.trim()].length : 0;
+            const quantityOnHandValue = Number(quantityOnHand?.value);
+            const reservedQuantityValue = Number(reservedQuantity?.value);
+            const quantitiesValid = Number.isInteger(quantityOnHandValue) && quantityOnHandValue > 0 &&
+                Number.isInteger(reservedQuantityValue) && reservedQuantityValue > 0 &&
+                reservedQuantityValue <= quantityOnHandValue;
             const ready = validateNameValue(nameInput.value) &&
                 validateSKUValue(skuInput.value) &&
                 description?.value.trim() &&
@@ -59,7 +66,8 @@
                 parent?.value &&
                 category?.value &&
                 price?.value !== '' &&
-                Number(price.value) >= 0;
+                Number(price.value) >= 0 &&
+                quantitiesValid;
             submitButton.disabled = !ready;
         };
 

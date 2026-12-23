@@ -76,3 +76,7 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Fixed HTMX form validation binding so the Save product button works when the form is loaded dynamically.
 - Added safe product removal from inventory: products are deactivated, variants are deactivated, image metadata is removed, and associated R2 objects are deleted.
 - Added image processing, template parsing, and application tests; `go test ./...` passes.
+
+### 2026-12-23 — Diary update preference
+
+- Update this diary only when explicitly requested.

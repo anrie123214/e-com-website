@@ -74,7 +74,7 @@ func (a *app) home(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unable to load products", http.StatusInternalServerError)
 		return
 	}
-	_, authenticated := a.currentUser(r)
+	_, authenticated := a.currentUser(w, r)
 	if err := a.tmpl.ExecuteTemplate(w, "index.html", homePageData{Category: "all", Products: products, IsAuthenticated: authenticated}); err != nil {
 		log.Printf("render landing page: %v", err)
 		http.Error(w, "unable to render page", http.StatusInternalServerError)

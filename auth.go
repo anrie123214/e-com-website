@@ -40,7 +40,10 @@ type app struct {
 	cookieSecure bool
 }
 
-const sessionDuration = 30 * 24 * time.Hour
+const (
+	sessionDuration  = 24 * time.Hour
+	sessionIdleLimit = 30 * time.Minute
+)
 
 func loadDotEnv(path string) error {
 	file, err := os.Open(path)
@@ -196,7 +199,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, ok := a.currentUser(r)
+		user, ok := a.currentUser(w, r)
 		if !ok {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
@@ -239,15 +242,16 @@ func (a *app) requireAdmin(next http.Handler) http.Handler {
 
 type userContextKey struct{}
 
-func (a *app) currentUser(r *http.Request) (authenticatedUser, bool) {
+func (a *app) currentUser(w http.ResponseWriter, r *http.Request) (authenticatedUser, bool) {
 	cookie, err := r.Cookie("luma_session")
 	if err != nil || cookie.Value == "" {
 		return authenticatedUser{}, false
 	}
 
 	var user authenticatedUser
+	var lastSeenAt sql.NullTime
 	err = a.db.QueryRowContext(r.Context(), `
-		SELECT u.id, u.email, u.full_name,
+		SELECT u.id, u.email, u.full_name, s.last_seen_at,
 		       EXISTS (
 			       SELECT 1
 			       FROM user_roles ur
@@ -259,8 +263,17 @@ func (a *app) currentUser(r *http.Request) (authenticatedUser, bool) {
 		WHERE s.token_hash = $1
 		  AND s.revoked_at IS NULL
 		  AND s.expires_at > NOW()
-		  AND u.is_active = TRUE`, hashToken(cookie.Value)).Scan(&user.ID, &user.Email, &user.FullName, &user.IsAdmin)
+		  AND u.is_active = TRUE`, hashToken(cookie.Value)).Scan(&user.ID, &user.Email, &user.FullName, &lastSeenAt, &user.IsAdmin)
 	if err != nil {
+		if err == sql.ErrNoRows {
+			a.clearSessionCookie(w)
+		}
+		return authenticatedUser{}, false
+	}
+
+	if !lastSeenAt.Valid || time.Now().After(lastSeenAt.Time.Add(sessionIdleLimit)) {
+		_, _ = a.db.ExecContext(r.Context(), `UPDATE sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`, hashToken(cookie.Value))
+		a.clearSessionCookie(w)
 		return authenticatedUser{}, false
 	}
 
@@ -277,8 +290,20 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie("luma_session"); err == nil {
 		_, _ = a.db.ExecContext(r.Context(), `UPDATE sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`, hashToken(cookie.Value))
 	}
-	http.SetCookie(w, &http.Cookie{Name: "luma_session", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.cookieSecure, SameSite: http.SameSiteLaxMode})
+	a.clearSessionCookie(w)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (a *app) clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "luma_session",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   a.cookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (a *app) renderLogin(w http.ResponseWriter, data loginPageData) {
