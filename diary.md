@@ -86,3 +86,11 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Product creation now inserts the product, variant, image metadata, and inventory record in one transaction, including on-hand and reserved quantities.
 - Product removal now deletes unreferenced product records and their dependent inventory, cart, variant, image metadata, and R2 objects.
 - Products referenced by order or stock history are archived instead of deleted so historical records remain valid.
+
+### 2026-12-24 — Inventory improvements and admin restructure
+
+- Added category filtering and debounced inventory search across product names, descriptions, SKUs, and category names.
+- Added editable on-hand and reserved quantity fields with server-side validation and one transactional Save changes action.
+- Prevented invalid inventory updates, including negative quantities and reserved stock greater than on-hand stock.
+- Restructured the admin feature into the `internal/admin` package with separate dashboard, inventory, products, and sales handlers.
+- Added a small R2 adapter between the main application and the admin package, and renamed the Go module to `e-com-website`.
