@@ -80,3 +80,9 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 ### 2026-12-23 — Diary update preference
 
 - Update this diary only when explicitly requested.
+
+### 2026-12-23 — Product and inventory database interaction
+
+- Product creation now inserts the product, variant, image metadata, and inventory record in one transaction, including on-hand and reserved quantities.
+- Product removal now deletes unreferenced product records and their dependent inventory, cart, variant, image metadata, and R2 objects.
+- Products referenced by order or stock history are archived instead of deleted so historical records remain valid.

@@ -87,6 +87,37 @@
         updateSubmitState();
     };
 
+    const bindInventoryQuantityInputs = (root) => {
+        root.querySelectorAll?.('.inventory-quantity-input').forEach((input) => {
+            if (input.dataset.quantityValidationBound) return;
+            input.dataset.quantityValidationBound = 'true';
+            input.addEventListener('input', () => {
+                const digitsOnly = input.value.replace(/[^0-9]/g, '');
+                if (input.value !== digitsOnly) input.value = digitsOnly;
+            });
+        });
+    };
+
+    const bindInventoryForm = (root) => {
+        const form = root.querySelector?.('.inventory-quantity-form-page');
+        const saveButton = form?.querySelector('.inventory-save');
+        if (!form || !saveButton || form.dataset.changeTrackingBound) return;
+
+        form.dataset.changeTrackingBound = 'true';
+        const quantityInputs = [...form.querySelectorAll('.inventory-quantity-input')];
+        const originalValues = quantityInputs.map((input) => input.value);
+        const updateSaveState = () => {
+            const hasChanges = quantityInputs.some((input, index) => input.value !== originalValues[index]);
+            saveButton.disabled = !hasChanges;
+        };
+
+        quantityInputs.forEach((input) => {
+            input.addEventListener('input', updateSaveState);
+            input.addEventListener('change', updateSaveState);
+        });
+        updateSaveState();
+    };
+
     const validateNameValue = (value) => {
         const trimmed = value.trim();
         return trimmed !== '' && [...trimmed].every((character) => /[\p{L}\p{N}\s]/u.test(character));
@@ -98,6 +129,16 @@
     };
 
     bindProductForm(document);
-    document.addEventListener('htmx:after:swap', () => bindProductForm(document));
-    document.addEventListener('htmx:after:process', () => bindProductForm(document));
+    bindInventoryQuantityInputs(document);
+    bindInventoryForm(document);
+    document.addEventListener('htmx:after:swap', () => {
+        bindProductForm(document);
+        bindInventoryQuantityInputs(document);
+        bindInventoryForm(document);
+    });
+    document.addEventListener('htmx:after:process', () => {
+        bindProductForm(document);
+        bindInventoryQuantityInputs(document);
+        bindInventoryForm(document);
+    });
 })();

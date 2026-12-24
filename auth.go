@@ -19,6 +19,8 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
+
+	adminpkg "e-com-website/internal/admin"
 )
 
 type loginPageData struct {
@@ -26,12 +28,7 @@ type loginPageData struct {
 	Error string
 }
 
-type authenticatedUser struct {
-	ID       int64
-	Email    string
-	FullName string
-	IsAdmin  bool
-}
+type authenticatedUser = adminpkg.User
 
 type app struct {
 	db           *sql.DB
@@ -240,7 +237,7 @@ func (a *app) requireAdmin(next http.Handler) http.Handler {
 	}))
 }
 
-type userContextKey struct{}
+type userContextKey = adminpkg.UserContextKey
 
 func (a *app) currentUser(w http.ResponseWriter, r *http.Request) (authenticatedUser, bool) {
 	cookie, err := r.Cookie("luma_session")

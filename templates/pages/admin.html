@@ -35,7 +35,24 @@
 <a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a>
 <div class="admin-product-heading inventory-heading"><p class="eyebrow">Administrator workspace</p><h1>See your <em>inventory.</em></h1><p>Review the products in the catalog and remove anything you no longer want to sell.</p></div>
 {{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+<form class="inventory-filter" action="/admin/inventory" method="get" hx-get="/admin/inventory" hx-trigger="submit, change from:#inventory-category, input[target.value.length >= 2 || target.value.length === 0] changed delay:500ms from:#inventory-search" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">
+    <div class="inventory-filter-field inventory-filter-search"><label for="inventory-search">Search inventory</label><input id="inventory-search" name="q" type="search" value="{{.InventorySearch}}" minlength="2" maxlength="100" placeholder="Search your items here" autocomplete="off"></div>
+    <div class="inventory-filter-field"><label for="inventory-category">Filter by category</label>
+    <div class="inventory-filter-controls">
+        <select id="inventory-category" name="category_id">
+            <option value="">All categories</option>
+            {{range .Categories}}
+            <option value="{{.ID}}"{{if eq .ID $.InventoryCategoryID}} selected{{end}}>{{if .ParentName}}{{.ParentName}} / {{.Name}}{{else}}{{.Name}} (all subcategories){{end}}</option>
+            {{end}}
+        </select>
+    </div>
+    </div>
+    {{if or .InventoryCategoryID .InventorySearch}}<a class="inventory-filter-clear" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Clear filters</a>{{end}}
+</form>
 {{if .Inventory}}
+<form id="inventory-quantity-form" class="inventory-quantity-form-page" action="/admin/inventory/save" method="post" hx-post="/admin/inventory/save" hx-target="#admin-content" hx-swap="innerHTML">
+    <input type="hidden" name="category_id" value="{{.InventoryCategoryID}}"><input type="hidden" name="q" value="{{.InventorySearch}}">
 <div class="inventory-table-wrap">
     <table class="inventory-table">
         <thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Price</th><th>On hand</th><th>Reserved</th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -46,16 +63,19 @@
                 <td>{{.Category}}{{if .Subcategory}}<small>{{.Subcategory}}</small>{{end}}</td>
                 <td><code>{{.SKU}}</code></td>
                 <td>{{.Price}}</td>
-                <td>{{.QuantityOnHand}}</td>
-                <td>{{.ReservedQuantity}}</td>
-                <td><form action="/admin/products/delete" method="post" hx-post="/admin/products/delete" hx-target="#admin-content" hx-swap="innerHTML" onsubmit="return window.confirm('Remove this product from the catalog?')"><input type="hidden" name="product_id" value="{{.ID}}"><button class="inventory-delete" type="submit" aria-label="Delete {{.Name}}">×</button></form></td>
+                <td><div class="inventory-quantity-control">{{if .VariantID}}<input type="hidden" name="variant_id" value="{{.VariantID}}"><input class="inventory-quantity-input" name="quantity_on_hand_{{.VariantID}}" type="text" inputmode="numeric" pattern="[0-9]+" min="0" value="{{.QuantityOnHand}}" aria-label="On-hand quantity for {{.Name}}" required>{{else}}{{.QuantityOnHand}}{{end}}</div></td>
+                <td><div class="inventory-quantity-control">{{if .VariantID}}<input class="inventory-quantity-input" name="reserved_quantity_{{.VariantID}}" type="text" inputmode="numeric" pattern="[0-9]+" min="0" value="{{.ReservedQuantity}}" aria-label="Reserved quantity for {{.Name}}" required>{{else}}{{.ReservedQuantity}}{{end}}</div></td>
+                <td><button class="inventory-delete" type="submit" form="delete-product-{{.ID}}" aria-label="Delete {{.Name}}">×</button></td>
             </tr>
             {{end}}
         </tbody>
     </table>
 </div>
+<button class="button button-dark inventory-save" type="submit">Save changes <span>↗</span></button>
+</form>
+{{range .Inventory}}<form id="delete-product-{{.ID}}" action="/admin/products/delete" method="post" hx-post="/admin/products/delete" hx-target="#admin-content" hx-swap="innerHTML" onsubmit="return window.confirm('Remove this product from the catalog?')"><input type="hidden" name="product_id" value="{{.ID}}"><input type="hidden" name="category_id" value="{{$.InventoryCategoryID}}"><input type="hidden" name="q" value="{{$.InventorySearch}}"></form>{{end}}
 {{else}}
-<div class="inventory-empty"><h2>No products yet.</h2><p>Add an item to start building the catalog.</p><a class="button button-dark" href="/admin/products/new" hx-get="/admin/products/new" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Add an item <span>↗</span></a></div>
+<div class="inventory-empty"><h2>{{if .InventorySearch}}No products match your search.{{else if .InventoryCategoryID}}No products in this category.{{else}}No products yet.{{end}}</h2><p>{{if or .InventorySearch .InventoryCategoryID}}Try another search or category, or clear the filters.{{else}}Add an item to start building the catalog.{{end}}</p>{{if or .InventorySearch .InventoryCategoryID}}<a class="button button-light" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Clear filters <span>↗</span></a>{{else}}<a class="button button-dark" href="/admin/products/new" hx-get="/admin/products/new" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Add an item <span>↗</span></a>{{end}}</div>
 {{end}}
 {{end}}
 
@@ -72,9 +92,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Luma administrator dashboard.">
     <title>Admin — Luma</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=4">
+    <link rel="stylesheet" href="/static/css/style.css?v=9">
     <script src="/static/js/htmax.js" defer></script>
-    <script src="/static/js/admin.js?v=3" defer></script>
+    <script src="/static/js/admin.js?v=5" defer></script>
 </head>
 <body class="admin-page">
     <header class="site-header">
