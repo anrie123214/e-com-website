@@ -19,6 +19,8 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
+
+	adminpkg "e-com-website/internal/admin"
 )
 
 type loginPageData struct {
@@ -26,19 +28,19 @@ type loginPageData struct {
 	Error string
 }
 
-type authenticatedUser struct {
-	ID       int64
-	Email    string
-	FullName string
-}
+type authenticatedUser = adminpkg.User
 
 type app struct {
 	db           *sql.DB
 	tmpl         *template.Template
+	r2           *r2Store
 	cookieSecure bool
 }
 
-const sessionDuration = 30 * 24 * time.Hour
+const (
+	sessionDuration  = 24 * time.Hour
+	sessionIdleLimit = 30 * time.Minute
+)
 
 func loadDotEnv(path string) error {
 	file, err := os.Open(path)
@@ -104,7 +106,17 @@ func openDatabase() (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	if err := db.Ping(); err != nil {
+
+	// Keep the pool bounded so the application does not exhaust PostgreSQL
+	// connections as request concurrency grows.
+	db.SetMaxOpenConns(20)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(5 * time.Minute)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("connect to database: %w", err)
 	}
@@ -184,7 +196,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, ok := a.currentUser(r)
+		user, ok := a.currentUser(w, r)
 		if !ok {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
@@ -195,24 +207,70 @@ func (a *app) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
-type userContextKey struct{}
+func (a *app) requireAdmin(next http.Handler) http.Handler {
+	return a.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := r.Context().Value(userContextKey{}).(authenticatedUser)
+		if !ok {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
 
-func (a *app) currentUser(r *http.Request) (authenticatedUser, bool) {
+		var isAdmin bool
+		err := a.db.QueryRowContext(r.Context(), `
+			SELECT EXISTS (
+				SELECT 1
+				FROM user_roles ur
+				JOIN roles role ON role.id = ur.role_id
+				WHERE ur.user_id = $1 AND role.name = 'ADMIN'
+			)`, user.ID).Scan(&isAdmin)
+		if err != nil {
+			log.Printf("check admin role: %v", err)
+			http.Error(w, "unable to verify administrator access", http.StatusInternalServerError)
+			return
+		}
+		if !isAdmin {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}))
+}
+
+type userContextKey = adminpkg.UserContextKey
+
+func (a *app) currentUser(w http.ResponseWriter, r *http.Request) (authenticatedUser, bool) {
 	cookie, err := r.Cookie("luma_session")
 	if err != nil || cookie.Value == "" {
 		return authenticatedUser{}, false
 	}
 
 	var user authenticatedUser
+	var lastSeenAt sql.NullTime
 	err = a.db.QueryRowContext(r.Context(), `
-		SELECT u.id, u.email, u.full_name
+		SELECT u.id, u.email, u.full_name, s.last_seen_at,
+		       EXISTS (
+			       SELECT 1
+			       FROM user_roles ur
+			       JOIN roles role ON role.id = ur.role_id
+			       WHERE ur.user_id = u.id AND role.name = 'ADMIN'
+		       )
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
 		  AND s.revoked_at IS NULL
 		  AND s.expires_at > NOW()
-		  AND u.is_active = TRUE`, hashToken(cookie.Value)).Scan(&user.ID, &user.Email, &user.FullName)
+		  AND u.is_active = TRUE`, hashToken(cookie.Value)).Scan(&user.ID, &user.Email, &user.FullName, &lastSeenAt, &user.IsAdmin)
 	if err != nil {
+		if err == sql.ErrNoRows {
+			a.clearSessionCookie(w)
+		}
+		return authenticatedUser{}, false
+	}
+
+	if !lastSeenAt.Valid || time.Now().After(lastSeenAt.Time.Add(sessionIdleLimit)) {
+		_, _ = a.db.ExecContext(r.Context(), `UPDATE sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`, hashToken(cookie.Value))
+		a.clearSessionCookie(w)
 		return authenticatedUser{}, false
 	}
 
@@ -229,8 +287,20 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie("luma_session"); err == nil {
 		_, _ = a.db.ExecContext(r.Context(), `UPDATE sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`, hashToken(cookie.Value))
 	}
-	http.SetCookie(w, &http.Cookie{Name: "luma_session", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.cookieSecure, SameSite: http.SameSiteLaxMode})
+	a.clearSessionCookie(w)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (a *app) clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "luma_session",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   a.cookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (a *app) renderLogin(w http.ResponseWriter, data loginPageData) {

@@ -1,0 +1,116 @@
+{{define "admin-dashboard"}}
+<div class="admin-heading"><div><p class="eyebrow">Administrator workspace</p><h1>Make it<br><em>happen.</em></h1></div><p class="admin-intro">Manage the Luma store from one quiet place. Choose what you want to work on.</p></div>
+{{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+{{if .NotificationCount}}<p class="admin-alert" role="status"><strong>{{.NotificationCount}}</strong> inventory {{if eq .NotificationCount 1}}alert{{else}}alerts{{end}}: reserved stock has reached its available quantity. <a href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Review inventory</a></p>{{end}}
+<div class="admin-options">
+    <a class="admin-option admin-option-sales" href="/admin/sales" hx-get="/admin/sales" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">01</span><strong>See sales</strong><small>Orders and revenue <span>↗</span></small></a>
+    <a class="admin-option admin-option-inventory" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">02</span><strong>See inventory</strong><small>Stock and availability <span>↗</span></small></a>
+    <a class="admin-option admin-option-add" href="/admin/products/new" hx-get="/admin/products/new" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true"><span class="admin-option-number">03</span><strong>Add an item</strong><small>Build the catalog <span>↗</span></small></a>
+</div>
+{{end}}
+
+{{define "admin-product-form"}}
+<a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a>
+<div class="admin-product-heading"><p class="eyebrow">Administrator workspace</p><h1>Add an <em>item.</em></h1><p>Add the name, image, description, and catalog details for a new product.</p></div>
+{{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+<div class="admin-layout">
+    <section class="admin-panel" aria-labelledby="product-form-heading">
+        <div class="admin-panel-heading"><p class="eyebrow">New product</p><h2 id="product-form-heading">Add an item</h2></div>
+        <form class="admin-form" action="/admin/products" method="post" enctype="multipart/form-data" hx-post="/admin/products" hx-encoding="multipart/form-data" hx-target="#admin-content" hx-swap="innerHTML">
+            <div class="admin-field"><label for="product-name">Product name</label><input id="product-name" name="name" type="text" data-product-name value="{{.Product.Name}}" placeholder="Sunday mug" required><span class="field-error" id="product-name-error" role="alert"></span></div>
+            <div class="admin-field"><label for="product-description">Description</label><textarea id="product-description" name="description" rows="4" maxlength="500" placeholder="Hand-thrown stoneware" required>{{.Product.Description}}</textarea><small>Maximum 500 characters.</small></div>
+            <div class="admin-field"><label for="product-images">Product images</label><input id="product-images" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required><small>Upload up to 6 JPEG, PNG, or WebP images. The first image becomes the primary shop image.</small></div>
+            <div class="admin-field"><label for="product-category">Category</label><select id="product-category" name="parent_id" required hx-get="/admin/categories/children" hx-trigger="change" hx-target="#product-subcategory" hx-swap="innerHTML" hx-include="this"><option value="">Choose a category</option>{{range .Categories}}{{if eq .ParentName ""}}<option value="{{.ID}}"{{if eq .ID $.Product.ParentID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></div>
+            <div class="admin-field"><label for="product-subcategory">Subcategory</label><select id="product-subcategory" name="category_id" required><option value="">Choose a category first</option>{{range .Categories}}{{if and .ParentName (eq .ParentID $.Product.ParentID)}}<option value="{{.ID}}"{{if eq .ID $.Product.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></div>
+            <div class="admin-form-row"><div class="admin-field"><label for="product-sku">SKU</label><input id="product-sku" name="sku" type="text" data-product-sku value="{{.Product.SKU}}" placeholder="MUG-SUN-001" required><span class="field-error" id="product-sku-error" role="alert"></span></div><div class="admin-field"><label for="product-price">Price (₫)</label><input id="product-price" name="price" type="number" min="0" step="1" value="{{.Product.Price}}" placeholder="320000" required></div></div>
+            <div class="admin-form-row"><div class="admin-field"><label for="quantity-on-hand">Quantity on hand</label><input id="quantity-on-hand" name="quantity_on_hand" type="number" min="1" step="1" value="{{.Product.QuantityOnHand}}" placeholder="10" required><small>Must be greater than zero.</small></div><div class="admin-field"><label for="reserved-quantity">Reserved quantity</label><input id="reserved-quantity" name="reserved_quantity" type="number" min="1" step="1" value="{{.Product.ReservedQuantity}}" placeholder="1" required><small>Cannot exceed quantity on hand.</small></div></div>
+            <button class="button button-dark admin-submit" type="submit" disabled>Save product <span>↗</span></button>
+        </form>
+    </section>
+</div>
+{{end}}
+
+{{define "admin-inventory"}}
+<a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a>
+<div class="admin-product-heading inventory-heading"><p class="eyebrow">Administrator workspace</p><h1>See your <em>inventory.</em></h1><p>Review the products in the catalog and remove anything you no longer want to sell.</p></div>
+{{if .Notice}}<p class="form-success" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+<form class="inventory-filter" action="/admin/inventory" method="get" hx-get="/admin/inventory" hx-trigger="submit, change from:#inventory-category, input[target.value.length >= 2 || target.value.length === 0] changed delay:500ms from:#inventory-search" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">
+    <div class="inventory-filter-field inventory-filter-search"><label for="inventory-search">Search inventory</label><input id="inventory-search" name="q" type="search" value="{{.InventorySearch}}" minlength="2" maxlength="100" placeholder="Search your items here" autocomplete="off"></div>
+    <div class="inventory-filter-field"><label for="inventory-category">Filter by category</label>
+    <div class="inventory-filter-controls">
+        <select id="inventory-category" name="category_id">
+            <option value="">All categories</option>
+            {{range .Categories}}
+            <option value="{{.ID}}"{{if eq .ID $.InventoryCategoryID}} selected{{end}}>{{if .ParentName}}{{.ParentName}} / {{.Name}}{{else}}{{.Name}} (all subcategories){{end}}</option>
+            {{end}}
+        </select>
+    </div>
+    </div>
+    {{if or .InventoryCategoryID .InventorySearch}}<a class="inventory-filter-clear" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Clear filters</a>{{end}}
+</form>
+{{if .Inventory}}
+<form id="inventory-quantity-form" class="inventory-quantity-form-page" action="/admin/inventory/save" method="post" hx-post="/admin/inventory/save" hx-target="#admin-content" hx-swap="innerHTML">
+    <input type="hidden" name="category_id" value="{{.InventoryCategoryID}}"><input type="hidden" name="q" value="{{.InventorySearch}}">
+<div class="inventory-table-wrap">
+    <table class="inventory-table">
+        <thead><tr><th>Product</th><th>Category</th><th>SKU</th><th>Price</th><th>On hand</th><th>Reserved</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+            {{range .Inventory}}
+            <tr>
+                <td><div class="inventory-product"><div class="inventory-product-image">{{if .ImageURL}}<img src="{{.ImageURL}}" alt="{{.ImageAlt}}" loading="lazy">{{else}}<span>—</span>{{end}}</div><div><strong>{{.Name}}</strong><small>{{.Description}}</small></div></div></td>
+                <td>{{.Category}}{{if .Subcategory}}<small>{{.Subcategory}}</small>{{end}}</td>
+                <td><code>{{.SKU}}</code></td>
+                <td>{{.Price}}</td>
+                <td><div class="inventory-quantity-control">{{if .VariantID}}<input type="hidden" name="variant_id" value="{{.VariantID}}"><input class="inventory-quantity-input" name="quantity_on_hand_{{.VariantID}}" type="text" inputmode="numeric" pattern="[0-9]+" min="0" value="{{.QuantityOnHand}}" aria-label="On-hand quantity for {{.Name}}" required>{{else}}{{.QuantityOnHand}}{{end}}</div></td>
+                <td><div class="inventory-quantity-control">{{if .VariantID}}<input class="inventory-quantity-input" name="reserved_quantity_{{.VariantID}}" type="text" inputmode="numeric" pattern="[0-9]+" min="0" value="{{.ReservedQuantity}}" aria-label="Reserved quantity for {{.Name}}" required>{{else}}{{.ReservedQuantity}}{{end}}</div></td>
+                <td><button class="inventory-delete" type="submit" form="delete-product-{{.ID}}" aria-label="Delete {{.Name}}">×</button></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+<button class="button button-dark inventory-save" type="submit">Save changes <span>↗</span></button>
+</form>
+{{range .Inventory}}<form id="delete-product-{{.ID}}" action="/admin/products/delete" method="post" hx-post="/admin/products/delete" hx-target="#admin-content" hx-swap="innerHTML" onsubmit="return window.confirm('Remove this product from the catalog?')"><input type="hidden" name="product_id" value="{{.ID}}"><input type="hidden" name="category_id" value="{{$.InventoryCategoryID}}"><input type="hidden" name="q" value="{{$.InventorySearch}}"></form>{{end}}
+{{else}}
+<div class="inventory-empty"><h2>{{if .InventorySearch}}No products match your search.{{else if .InventoryCategoryID}}No products in this category.{{else}}No products yet.{{end}}</h2><p>{{if or .InventorySearch .InventoryCategoryID}}Try another search or category, or clear the filters.{{else}}Add an item to start building the catalog.{{end}}</p>{{if or .InventorySearch .InventoryCategoryID}}<a class="button button-light" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Clear filters <span>↗</span></a>{{else}}<a class="button button-dark" href="/admin/products/new" hx-get="/admin/products/new" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Add an item <span>↗</span></a>{{end}}</div>
+{{end}}
+{{end}}
+
+{{define "admin-subcategory-options"}}<option value="">Choose a subcategory</option>{{range .Categories}}<option value="{{.ID}}">{{.Name}}</option>{{else}}<option value="">No subcategories available</option>{{end}}{{end}}
+
+{{define "admin-section"}}
+<div class="admin-section-main"><a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a><p class="eyebrow">{{.Title}}</p><h1>{{.Heading}}</h1><p>{{.Description}}</p></div>
+{{end}}
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Luma administrator dashboard.">
+    <title>Admin — Luma</title>
+    <link rel="stylesheet" href="/static/css/style.css?v=9">
+    <script src="/static/js/htmax.js" defer></script>
+    <script src="/static/js/admin.js?v=5" defer></script>
+</head>
+<body class="admin-page">
+    <header class="site-header">
+        <div class="announcement">Luma admin workspace <span>·</span> {{.User.Email}}</div>
+        <nav class="nav shell" aria-label="Admin navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <div class="nav-actions">
+                <a class="login-back" href="/account">My account <span>↗</span></a>
+                <a class="login-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Dashboard <span>↗</span></a>
+                <a class="login-back admin-notifications" href="/admin/inventory" hx-get="/admin/inventory" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true" aria-label="Inventory alerts">Alerts{{if .NotificationCount}} <span class="notification-count">{{.NotificationCount}}</span>{{end}}</a>
+                <form action="/logout" method="post"><button class="login-back admin-logout" type="submit">Log out <span>↗</span></button></form>
+            </div>
+        </nav>
+    </header>
+    <main id="admin-content" class="admin-main shell">
+        {{if eq .View "product"}}{{template "admin-product-form" .}}{{else if eq .View "sales"}}{{template "admin-section" .}}{{else if eq .View "inventory"}}{{template "admin-inventory" .}}{{else}}{{template "admin-dashboard" .}}{{end}}
+    </main>
+</body>
+</html>

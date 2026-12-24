@@ -20,7 +20,7 @@
                 <a href="#story">Our story</a>
             </div>
             <div class="nav-actions">
-                <a class="login-link" href="/login">Log in</a>
+                {{if .IsAuthenticated}}<a class="login-link" href="/account">My account</a>{{else}}<a class="login-link" href="/login">Log in</a>{{end}}
                 <button class="icon-button" type="button" aria-label="Search">⌕</button>
                 <button class="icon-button bag-button" type="button" aria-label="Shopping bag">♧<span class="bag-count">0</span></button>
                 <button class="menu-button" type="button" aria-label="Open menu">☰</button>

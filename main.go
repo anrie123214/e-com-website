@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"html/template"
 	"log"
 	"net/http"
 	"os"
+
+	adminpkg "e-com-website/internal/admin"
 )
 
 func main() {
@@ -12,10 +15,16 @@ func main() {
 		log.Fatal(err)
 	}
 
+	r2, err := newR2Store(context.Background())
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	tmpl := template.Must(template.ParseFiles(
 		"templates/pages/index.html",
 		"templates/pages/login.html",
 		"templates/pages/account.html",
+		"templates/pages/admin.html",
 		"templates/partials/product-grid.html",
 	))
 
@@ -25,13 +34,22 @@ func main() {
 	}
 	defer db.Close()
 
-	store := &app{db: db, tmpl: tmpl, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
+	adminHandler := adminpkg.NewHandler(db, tmpl, adminImageStore{r2: r2})
+	store := &app{db: db, tmpl: tmpl, r2: r2, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	mux.HandleFunc("/partials/products", store.products)
 	mux.HandleFunc("/login", store.login)
 	mux.HandleFunc("/logout", store.logout)
 	mux.Handle("/account", store.requireAuth(http.HandlerFunc(store.account)))
+	mux.Handle("/admin", store.requireAdmin(http.HandlerFunc(adminHandler.Dashboard)))
+	mux.Handle("/admin/sales", store.requireAdmin(http.HandlerFunc(adminHandler.Sales)))
+	mux.Handle("/admin/inventory", store.requireAdmin(http.HandlerFunc(adminHandler.Inventory)))
+	mux.Handle("/admin/inventory/save", store.requireAdmin(http.HandlerFunc(adminHandler.SaveInventory)))
+	mux.Handle("/admin/products/delete", store.requireAdmin(http.HandlerFunc(adminHandler.DeleteProduct)))
+	mux.Handle("/admin/categories/children", store.requireAdmin(http.HandlerFunc(adminHandler.CategoryChildren)))
+	mux.Handle("/admin/products/new", store.requireAdmin(http.HandlerFunc(adminHandler.ProductForm)))
+	mux.Handle("/admin/products", store.requireAdmin(http.HandlerFunc(adminHandler.CreateProduct)))
 	mux.HandleFunc("/", store.home)
 
 	log.Println("storefront running at http://localhost:8080")

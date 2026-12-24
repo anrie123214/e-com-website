@@ -33,11 +33,6 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - The `users` table currently contains one seeded administrator account.
 - Product cards are currently backed by in-memory catalog data for the landing page.
 
-### 2026-12-10 08:49 +07 — Planned next step
-
-- Build an administrator page where the admin can add products and persist them to the product catalog tables, including `categories`, `products`, `product_variants`, and related product data.
-- The admin product form should support an image, product name, and description.
-- The catalog will have three top-level categories, each with three child categories. There is no separate `subcategories` table; the existing `categories` table models this hierarchy through `parent_id`.
 
 ### 2026-12-10 08:49 +07 — Category seed plan
 
@@ -45,3 +40,49 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Clothes: Tops, Bottoms, Accessories.
 - Technology: Phones, Tablets, Chargers.
 - Added `sql/seed/000003_categories.sql` to seed this hierarchy idempotently.
+- Added explicit connection-pool limits and a five-second startup database ping timeout.
+- Built an admin-only `/admin` workspace with category browsing and transactional product creation for products, images, and variants.
+- Restricted product assignment to child categories; top-level categories are used only as parent collections.
+- Changed `/admin` into a dashboard with three options: see sales, see inventory, and add an item. Product entry now lives at `/admin/products/new`.
+- Product slugs are now generated automatically from the product name, and product names reject special characters.
+- Consolidated the admin views into one shared HTML shell with a navbar and HTMX swaps for the dashboard, product form, sales, and inventory views.
+- Added sticky admin navigation and HTMX back-to-dashboard buttons on the product, sales, and inventory views.
+- Updated the admin navigation to hide while scrolling down and reappear while scrolling up.
+- Product entry now requires selecting a top-level category first; HTMX then loads its child categories into the subcategory field, and the server rejects parent categories as product assignments.
+- Tidied product input handling so failed submissions return to the HTMX form with the entered values preserved and an inline validation message.
+- Added SKU validation: only uppercase letters, numbers, and hyphens are accepted, with invalid input shown in red.
+
+### 2026-12-10 15:11 +07 — Interface polish
+
+- Refreshed the color palette toward warm ivory, deep forest, muted sage, clay, and restrained terracotta accents.
+- Made the Save product button disabled and grey until all required product fields are valid.
+- Changed validation warnings and invalid input boxes to a bright red warning style.
+- Stabilized the SKU and price row by reserving validation-message space and aligning both fields consistently.
+- Added explanatory comments throughout `pages.go` for the account, admin, HTMX, category, product, validation, and slug logic.
+
+### 2026-12-10 15:22 +07 — Next implementation plan
+
+- Finish the Add an item feature.
+- Decide where product photos will be stored for the demo and later deployment.
+- Determine whether image storage changes the database design, especially the `product_images` fields and stored path or URL.
+
+### 2026-12-22 — R2 catalog and inventory
+
+- Added `sql/migration/002_add_three_columns_to_product_images.sql` with R2 object keys, processed content types, and processed file sizes for product images.
+- Configured the Go application to use Cloudflare R2 through its S3-compatible API and the `files/` object prefix in the `e-com-project` bucket.
+- Finished the Add an item feature with multipart image uploads, image validation, square cropping, resizing to a maximum of 1200×1200 without upscaling, and JPEG conversion before upload.
+- Connected uploaded product images to PostgreSQL metadata and the storefront’s database-backed catalog.
+- Added product description protection at the website and server layers with a 500-character maximum.
+- Fixed HTMX form validation binding so the Save product button works when the form is loaded dynamically.
+- Added safe product removal from inventory: products are deactivated, variants are deactivated, image metadata is removed, and associated R2 objects are deleted.
+- Added image processing, template parsing, and application tests; `go test ./...` passes.
+
+### 2026-12-23 — Diary update preference
+
+- Update this diary only when explicitly requested.
+
+### 2026-12-23 — Product and inventory database interaction
+
+- Product creation now inserts the product, variant, image metadata, and inventory record in one transaction, including on-hand and reserved quantities.
+- Product removal now deletes unreferenced product records and their dependent inventory, cart, variant, image metadata, and R2 objects.
+- Products referenced by order or stock history are archived instead of deleted so historical records remain valid.
