@@ -94,3 +94,14 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Prevented invalid inventory updates, including negative quantities and reserved stock greater than on-hand stock.
 - Restructured the admin feature into the `internal/admin` package with separate dashboard, inventory, products, and sales handlers.
 - Added a small R2 adapter between the main application and the admin package, and renamed the Go module to `e-com-website`.
+
+### 2026-12-29 — Product pages and cart
+
+- Removed the in-memory demo products so the storefront now uses only active database products and real category filters.
+- Added database-backed product detail pages at `/products/{slug}` with product metadata, creation date, stock information, and all product images.
+- Added a product image slider with thumbnails and previous/next controls.
+- Added authenticated Add to bag functionality using the existing `carts` and `cart_items` tables, including stock validation and quantity merging.
+- Added a cart page with item totals and item removal.
+- Added login return handling so customers return to the product page after signing in.
+- Fixed product and cart layout issues, including image sizing, thumbnail alignment, purchase controls, and cart-row spacing.
+- Added template coverage for the new product and cart pages; `go test ./...` passes.
