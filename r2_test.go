@@ -8,6 +8,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
+
+	storagepkg "e-com-website/internal/storage"
 )
 
 func TestResizeProductImageCropsAndCapsSquareOutput(t *testing.T) {
@@ -23,7 +25,7 @@ func TestResizeProductImageCropsAndCapsSquareOutput(t *testing.T) {
 		t.Fatalf("encode source image: %v", err)
 	}
 
-	output, err := resizeProductImage(bytes.NewReader(input.Bytes()))
+	output, err := storagepkg.ResizeProductImage(bytes.NewReader(input.Bytes()))
 	if err != nil {
 		t.Fatalf("resize product image: %v", err)
 	}
@@ -46,7 +48,7 @@ func TestResizeProductImageDoesNotUpscale(t *testing.T) {
 		t.Fatalf("encode source image: %v", err)
 	}
 
-	output, err := resizeProductImage(bytes.NewReader(input.Bytes()))
+	output, err := storagepkg.ResizeProductImage(bytes.NewReader(input.Bytes()))
 	if err != nil {
 		t.Fatalf("resize product image: %v", err)
 	}

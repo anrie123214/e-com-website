@@ -1,12 +1,12 @@
 package admin
 
 import (
-	"context"
 	"database/sql"
 	"html/template"
 	"log"
-	"mime/multipart"
 	"net/http"
+
+	storagepkg "e-com-website/internal/storage"
 )
 
 // User is the authenticated user made available to admin page handlers.
@@ -21,18 +21,10 @@ type User struct {
 type UserContextKey struct{}
 
 // UploadedImage contains the image metadata needed by product creation.
-type UploadedImage struct {
-	ObjectKey   string
-	ImageURL    string
-	ContentType string
-	Size        int64
-}
+type UploadedImage = storagepkg.UploadedImage
 
 // ImageStore is the small storage boundary needed by the admin product flow.
-type ImageStore interface {
-	UploadProductImage(ctx context.Context, productID int64, file multipart.File, header *multipart.FileHeader) (UploadedImage, error)
-	DeleteObject(ctx context.Context, objectKey string) error
-}
+type ImageStore = storagepkg.ImageStore
 
 // Handler owns the admin dashboard and its three sections.
 type Handler struct {

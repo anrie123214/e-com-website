@@ -9,6 +9,7 @@ import (
 
 	adminpkg "e-com-website/internal/admin"
 	passwordresetpkg "e-com-website/internal/passwordreset"
+	storagepkg "e-com-website/internal/storage"
 )
 
 func main() {
@@ -16,7 +17,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	r2, err := newR2Store(context.Background())
+	r2, err := storagepkg.NewR2Store(context.Background())
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -38,9 +39,9 @@ func main() {
 	}
 	defer db.Close()
 
-	adminHandler := adminpkg.NewHandler(db, tmpl, adminImageStore{r2: r2})
+	adminHandler := adminpkg.NewHandler(db, tmpl, r2)
 	passwordResetHandler := passwordresetpkg.NewPasswordResetHandler(db, tmpl)
-	store := &app{db: db, tmpl: tmpl, r2: r2, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
+	store := &app{db: db, tmpl: tmpl, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	mux.HandleFunc("/partials/products", store.products)
