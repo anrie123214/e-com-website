@@ -22,7 +22,7 @@
             <div class="nav-actions">
                 {{if .IsAuthenticated}}<a class="login-link" href="/account">My account</a>{{else}}<a class="login-link" href="/login">Log in</a>{{end}}
                 <button class="icon-button" type="button" aria-label="Search">⌕</button>
-                <button class="icon-button bag-button" type="button" aria-label="Shopping bag">♧<span class="bag-count">0</span></button>
+                <a class="icon-button bag-button" href="/cart" aria-label="Shopping bag">♧<span class="bag-count">0</span></a>
                 <button class="menu-button" type="button" aria-label="Open menu">☰</button>
             </div>
         </nav>
@@ -60,8 +60,9 @@
             </div>
             <div class="category-tabs" role="tablist" aria-label="Product categories">
                 <button class="category-tab active" type="button" role="tab" aria-selected="true" hx-get="/partials/products?category=all" hx-target="#product-grid" hx-swap="outerHTML">All goods</button>
-                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=home" hx-target="#product-grid" hx-swap="outerHTML">For home</button>
-                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=carry" hx-target="#product-grid" hx-swap="outerHTML">On the go</button>
+                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=books" hx-target="#product-grid" hx-swap="outerHTML">Books</button>
+                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=clothes" hx-target="#product-grid" hx-swap="outerHTML">Clothes</button>
+                <button class="category-tab" type="button" role="tab" aria-selected="false" hx-get="/partials/products?category=technology" hx-target="#product-grid" hx-swap="outerHTML">Technology</button>
             </div>
             {{template "product-grid" .}}
         </section>

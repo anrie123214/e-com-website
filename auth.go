@@ -26,6 +26,7 @@ import (
 type loginPageData struct {
 	Email string
 	Error string
+	Next  string
 }
 
 type authenticatedUser = adminpkg.User
@@ -132,7 +133,7 @@ func getEnv(key, fallback string) string {
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		a.renderLogin(w, loginPageData{})
+		a.renderLogin(w, loginPageData{Next: safeNextPath(r.URL.Query().Get("next"))})
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -147,7 +148,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.TrimSpace(strings.ToLower(r.FormValue("email")))
 	password := r.FormValue("password")
-	data := loginPageData{Email: email}
+	data := loginPageData{Email: email, Next: safeNextPath(r.FormValue("next"))}
 	if email == "" || password == "" {
 		data.Error = "Please enter your email and password."
 		a.renderLogin(w, data)
@@ -191,7 +192,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		Secure:   a.cookieSecure,
 		SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, "/account", http.StatusSeeOther)
+	http.Redirect(w, r, data.Next, http.StatusSeeOther)
 }
 
 func (a *app) requireAuth(next http.Handler) http.Handler {
@@ -312,6 +313,13 @@ func (a *app) renderLogin(w http.ResponseWriter, data loginPageData) {
 	if err := a.tmpl.ExecuteTemplate(w, "login.html", data); err != nil {
 		log.Printf("render login page: %v", err)
 	}
+}
+
+func safeNextPath(value string) string {
+	if strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") && !strings.ContainsAny(value, "\r\n") {
+		return value
+	}
+	return "/account"
 }
 
 func newSessionToken() (string, error) {

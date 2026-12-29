@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{.Name}} — Luma.">
+    <title>{{.Name}} — Luma</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/storefront.js" defer></script>
+</head>
+<body class="product-page">
+    <header class="site-header">
+        <div class="announcement">Free delivery on orders over 500,000₫ <span>·</span> Easy 30-day returns</div>
+        <nav class="nav shell" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <div class="nav-links">
+                <a href="/">Home</a><a href="/#shop">Shop</a><a href="/#collections">Collections</a><a href="/#story">Our story</a>
+            </div>
+            <div class="nav-actions">
+                {{if .IsAuthenticated}}<a class="login-link" href="/account">My account</a>{{else}}<a class="login-link" href="/login?next=/products/{{.Slug}}">Log in</a>{{end}}
+                <a class="icon-button bag-button" href="/cart" aria-label="Shopping bag">♧<span class="bag-count">0</span></a>
+                <button class="menu-button" type="button" aria-label="Open menu">☰</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="shell product-detail">
+        <a class="back-link" href="/#shop">← Back to shop</a>
+        {{if .AddedToCart}}<p class="cart-notice" role="status">Added to your bag. <a href="/cart">View bag</a></p>{{end}}
+        <div class="product-detail-layout">
+            <section class="product-gallery" aria-label="Product images">
+                <div class="product-gallery-main">
+                    {{range $index, $image := .Images}}<img class="product-slide{{if eq $index 0}} is-active{{end}}" src="{{$image.URL}}" alt="{{$image.Alt}}" data-slide="{{$index}}"{{if ne $index 0}} loading="lazy"{{end}}>{{end}}
+                    {{if gt (len .Images) 1}}<button class="slider-button slider-prev" type="button" aria-label="Previous image">←</button><button class="slider-button slider-next" type="button" aria-label="Next image">→</button>{{end}}
+                </div>
+                {{if gt (len .Images) 1}}<div class="product-thumbnails" role="tablist" aria-label="Choose product image">
+                    {{range $index, $image := .Images}}<button class="product-thumbnail{{if eq $index 0}} is-active{{end}}" type="button" role="tab" aria-label="Show product image" aria-selected="{{if eq $index 0}}true{{else}}false{{end}}" data-slide="{{$index}}"><img src="{{$image.URL}}" alt="" loading="lazy"></button>{{end}}
+                </div>{{end}}
+            </section>
+
+            <section class="product-detail-copy">
+                <p class="eyebrow">{{.Category}}{{if .Subcategory}} · {{.Subcategory}}{{end}}</p>
+                <h1>{{.Name}}</h1>
+                <p class="product-detail-price">{{.Price}}</p>
+                <p class="product-detail-description">{{.Description}}</p>
+                <dl class="product-facts">
+                    {{if .Brand}}<div><dt>Brand</dt><dd>{{.Brand}}</dd></div>{{end}}
+                    <div><dt>SKU</dt><dd>{{.SKU}}</dd></div>
+                    <div><dt>Added</dt><dd>{{.AddedOn}}</dd></div>
+                </dl>
+                {{if .IsAuthenticated}}
+                <form class="product-purchase-form" action="/cart/items" method="post">
+                    <input type="hidden" name="variant_id" value="{{.VariantID}}">
+                    <label for="product-quantity">Quantity</label>
+                    <div class="product-purchase-controls">
+                        <input id="product-quantity" name="quantity" type="number" value="1" min="1" max="{{.AvailableQuantity}}" required {{if not .AvailableQuantity}}disabled{{end}}>
+                        <button class="button button-dark" type="submit" {{if not .AvailableQuantity}}disabled{{end}}>{{if .AvailableQuantity}}Add to bag <span>↗</span>{{else}}Out of stock{{end}}</button>
+                    </div>
+                </form>
+                {{else}}
+                <a class="button button-dark" href="/login?next=/products/{{.Slug}}">Log in to add to bag <span>↗</span></a>
+                {{end}}
+                {{if .AvailableQuantity}}<p class="stock-note">{{.AvailableQuantity}} available</p>{{else}}<p class="stock-note sold-out">Currently out of stock</p>{{end}}
+            </section>
+        </div>
+    </main>
+
+    <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="/#shop">Shop</a><a href="/#story">Contact</a><a href="/#collections">Instagram</a></div></footer>
+</body>
+</html>

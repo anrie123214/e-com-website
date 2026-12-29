@@ -37,6 +37,7 @@
                 </div>
                 {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
                 <form class="login-form" action="/login" method="post">
+                    <input type="hidden" name="next" value="{{.Next}}">
                     <div class="form-field">
                         <label for="login-email">Email address</label>
                         <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="{{.Email}}" required>
