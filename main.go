@@ -24,6 +24,8 @@ func main() {
 		"templates/pages/index.html",
 		"templates/pages/login.html",
 		"templates/pages/account.html",
+		"templates/pages/product.html",
+		"templates/pages/cart.html",
 		"templates/pages/admin.html",
 		"templates/partials/product-grid.html",
 	))
@@ -39,6 +41,10 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	mux.HandleFunc("/partials/products", store.products)
+	mux.HandleFunc("/products/", store.productDetail)
+	mux.Handle("/cart", store.requireAuth(http.HandlerFunc(store.cart)))
+	mux.Handle("/cart/items", store.requireAuth(http.HandlerFunc(store.addToCart)))
+	mux.Handle("/cart/items/remove", store.requireAuth(http.HandlerFunc(store.removeFromCart)))
 	mux.HandleFunc("/login", store.login)
 	mux.HandleFunc("/logout", store.logout)
 	mux.Handle("/account", store.requireAuth(http.HandlerFunc(store.account)))

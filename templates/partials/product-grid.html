@@ -2,14 +2,15 @@
 <div class="product-grid" id="product-grid" data-category="{{.Category}}">
     {{range .Products}}
     <article class="product-card">
-        <div class="product-image {{.ImageClass}}">
-            {{if .Label}}<span class="product-label">{{.Label}}</span>{{end}}
-            {{if .ImageURL}}<img class="product-photo" src="{{.ImageURL}}" alt="{{.ImageAlt}}" loading="lazy">{{else}}<div class="product-object {{.ObjectClass}}"></div>{{end}}
-        </div>
-        <div class="product-info">
-            <div><h3>{{.Name}}</h3><p>{{.Description}}</p></div>
-            <strong>{{.Price}}</strong>
-        </div>
+        <a class="product-card-link" href="/products/{{.Slug}}">
+            <div class="product-image">
+                {{if .ImageURL}}<img class="product-photo" src="{{.ImageURL}}" alt="{{.ImageAlt}}" loading="lazy">{{end}}
+            </div>
+            <div class="product-info">
+                <div><h3>{{.Name}}</h3><p>{{.Description}}</p></div>
+                <strong>{{.Price}}</strong>
+            </div>
+        </a>
     </article>
     {{end}}
 </div>

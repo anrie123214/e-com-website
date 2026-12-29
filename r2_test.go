@@ -64,6 +64,8 @@ func TestTemplatesParse(t *testing.T) {
 		"templates/pages/index.html",
 		"templates/pages/login.html",
 		"templates/pages/account.html",
+		"templates/pages/product.html",
+		"templates/pages/cart.html",
 		"templates/pages/admin.html",
 		"templates/partials/product-grid.html",
 	)
