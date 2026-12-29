@@ -100,8 +100,16 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Removed the in-memory demo products so the storefront now uses only active database products and real category filters.
 - Added database-backed product detail pages at `/products/{slug}` with product metadata, creation date, stock information, and all product images.
 - Added a product image slider with thumbnails and previous/next controls.
-- Added authenticated Add to bag functionality using the existing `carts` and `cart_items` tables, including stock validation and quantity merging.
+- Added authenticated Add to cart functionality using the existing `carts` and `cart_items` tables, including stock validation and quantity merging.
 - Added a cart page with item totals and item removal.
 - Added login return handling so customers return to the product page after signing in.
 - Fixed product and cart layout issues, including image sizing, thumbnail alignment, purchase controls, and cart-row spacing.
 - Added template coverage for the new product and cart pages; `go test ./...` passes.
+
+### 2026-12-29 — Authentication and checkout progress
+
+- Added a demo forgot-password flow with HTMX panel swaps, one-time hashed reset tokens, 30-minute expiry, password validation, and session revocation after a successful reset.
+- Organized the password-reset handler under `internal/auth`.
+- Updated cart language and presentation from “bag” to “cart,” including compact quantity markers such as `×2` beside cart totals.
+- Started the checkout experience with a cart order summary and checkout entry point; shipping, payment, and order submission are still incomplete.
+- Next: add customer address collection and persistence through the account or checkout flow using `user_addresses`, rather than the login form.

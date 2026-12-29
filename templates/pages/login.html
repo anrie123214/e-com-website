@@ -6,6 +6,8 @@
     <meta name="description" content="Log in to your Luma account.">
     <title>Log in — Luma</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/htmax.js" defer></script>
+    <script src="/static/js/login.js" defer></script>
 </head>
 <body class="login-page">
     <header class="site-header">
@@ -30,12 +32,13 @@
                 </div>
             </section>
 
-            <section class="login-panel" aria-label="Log in form">
+            <section class="login-panel" id="login" aria-label="Log in form">
                 <div class="login-panel-heading">
                     <h2>Log in</h2>
                     <p>New to Luma? <a href="#create-account">Create an account</a></p>
                 </div>
                 {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+                {{if .Notice}}<p class="form-notice" role="status">{{.Notice}}</p>{{end}}
                 <form class="login-form" action="/login" method="post">
                     <input type="hidden" name="next" value="{{.Next}}">
                     <div class="form-field">
@@ -45,7 +48,7 @@
                     <div class="form-field">
                         <div class="field-label-row">
                             <label for="login-password">Password</label>
-                            <a href="#forgot-password">Forgot password?</a>
+                            <a href="/login#forgot-password" hx-get="/forgot-password" hx-target="#login" hx-swap="outerHTML" hx-push-url="/login#forgot-password">Forgot password?</a>
                         </div>
                         <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
                     </div>
@@ -55,8 +58,82 @@
                 <p class="login-note">By continuing, you agree to Luma’s terms and privacy policy.</p>
             </section>
         </div>
+
+        <section class="login-panel create-account-panel" id="create-account" aria-labelledby="create-account-heading">
+            <div class="login-panel-heading">
+                <h2 id="create-account-heading">Create account</h2>
+                <p>Already have an account? <a href="#login">Log in</a></p>
+            </div>
+            {{if .Create.Error}}<p class="form-error" role="alert">{{.Create.Error}}</p>{{end}}
+            <form class="login-form" action="/register" method="post" data-create-account-form>
+                <input type="hidden" name="next" value="{{.Next}}">
+                <div class="form-field">
+                    <label for="create-name">Full name</label>
+                    <input id="create-name" name="full_name" type="text" autocomplete="name" placeholder="Your name" value="{{.Create.FullName}}" minlength="7" maxlength="150" required data-create-account-field aria-describedby="create-name-error">
+                    <small class="field-error" id="create-name-error" role="alert"></small>
+                </div>
+                <div class="form-field">
+                    <label for="create-email">Email address</label>
+                    <input id="create-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="{{.Create.Email}}" maxlength="255" required data-create-account-field>
+                </div>
+                <div class="form-field">
+                    <label for="create-password">Password</label>
+                    <input id="create-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" maxlength="72" required data-create-account-field>
+                </div>
+                <div class="form-field">
+                    <label for="create-password-confirmation">Confirm password</label>
+                    <input id="create-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" placeholder="Enter your password again" minlength="8" maxlength="72" required data-create-account-field>
+                </div>
+                <button class="button button-dark login-submit" type="submit" disabled>Create account <span>↗</span></button>
+            </form>
+            <p class="login-note">By creating an account, you agree to Luma’s terms and privacy policy.</p>
+        </section>
     </main>
 
     <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="/#shop">Shop</a><a href="/#story">Contact</a><a href="/#collections">Instagram</a></div></footer>
 </body>
 </html>
+
+{{define "forgot-password-panel"}}
+<section class="login-panel" id="login" aria-labelledby="forgot-password-heading">
+    <div class="login-panel-heading">
+        <h2 id="forgot-password-heading">Forgot password?</h2>
+        <p><a href="/login?view=login#login">Back to log in <span>↗</span></a></p>
+    </div>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    {{if .Notice}}<p class="form-notice" role="status">{{.Notice}}</p>{{end}}
+    <p class="login-support-copy">Enter the email address for your Luma account to continue.</p>
+    <form class="login-form" action="/forgot-password" method="post" hx-post="/forgot-password" hx-target="#login" hx-swap="outerHTML">
+        <div class="form-field">
+            <label for="forgot-email">Email address</label>
+            <input id="forgot-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="{{.Email}}" required>
+        </div>
+        <button class="button button-dark login-submit" type="submit">Continue <span>↗</span></button>
+    </form>
+</section>
+{{end}}
+
+{{define "reset-password-panel"}}
+<section class="login-panel" id="login" aria-labelledby="reset-password-heading">
+    <div class="login-panel-heading">
+        <h2 id="reset-password-heading">Set a new password</h2>
+        <p><a href="/login?view=login#login">Back to log in <span>↗</span></a></p>
+    </div>
+    {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+    {{if .Notice}}<p class="form-notice" role="status">{{.Notice}}</p>{{end}}
+    {{if .ValidToken}}
+    <form class="login-form" action="/reset-password" method="post" hx-post="/reset-password" hx-target="#login" hx-swap="outerHTML">
+        <input type="hidden" name="token" value="{{.Token}}">
+        <div class="form-field">
+            <label for="reset-password">New password</label>
+            <input id="reset-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" minlength="8" maxlength="72" required>
+        </div>
+        <div class="form-field">
+            <label for="reset-password-confirmation">Confirm new password</label>
+            <input id="reset-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" placeholder="Enter your password again" minlength="8" maxlength="72" required>
+        </div>
+        <button class="button button-dark login-submit" type="submit">Reset password <span>↗</span></button>
+    </form>
+    {{else}}<p class="login-support-copy">This reset link is invalid or has expired.</p>{{end}}
+</section>
+{{end}}

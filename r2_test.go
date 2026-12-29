@@ -63,6 +63,7 @@ func TestTemplatesParse(t *testing.T) {
 	_, err := template.ParseFiles(
 		"templates/pages/index.html",
 		"templates/pages/login.html",
+		"templates/pages/reset-password.html",
 		"templates/pages/account.html",
 		"templates/pages/product.html",
 		"templates/pages/cart.html",

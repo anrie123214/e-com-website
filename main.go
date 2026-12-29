@@ -8,6 +8,7 @@ import (
 	"os"
 
 	adminpkg "e-com-website/internal/admin"
+	authpkg "e-com-website/internal/auth"
 )
 
 func main() {
@@ -23,6 +24,7 @@ func main() {
 	tmpl := template.Must(template.ParseFiles(
 		"templates/pages/index.html",
 		"templates/pages/login.html",
+		"templates/pages/reset-password.html",
 		"templates/pages/account.html",
 		"templates/pages/product.html",
 		"templates/pages/cart.html",
@@ -37,6 +39,7 @@ func main() {
 	defer db.Close()
 
 	adminHandler := adminpkg.NewHandler(db, tmpl, adminImageStore{r2: r2})
+	passwordResetHandler := authpkg.NewPasswordResetHandler(db, tmpl)
 	store := &app{db: db, tmpl: tmpl, r2: r2, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
@@ -46,6 +49,9 @@ func main() {
 	mux.Handle("/cart/items", store.requireAuth(http.HandlerFunc(store.addToCart)))
 	mux.Handle("/cart/items/remove", store.requireAuth(http.HandlerFunc(store.removeFromCart)))
 	mux.HandleFunc("/login", store.login)
+	mux.HandleFunc("/register", store.register)
+	mux.HandleFunc("/forgot-password", passwordResetHandler.ForgotPassword)
+	mux.HandleFunc("/reset-password", passwordResetHandler.ResetPassword)
 	mux.HandleFunc("/logout", store.logout)
 	mux.Handle("/account", store.requireAuth(http.HandlerFunc(store.account)))
 	mux.Handle("/admin", store.requireAdmin(http.HandlerFunc(adminHandler.Dashboard)))

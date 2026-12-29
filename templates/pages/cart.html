@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Your Luma shopping bag.">
-    <title>Your bag — Luma</title>
+    <meta name="description" content="Your Luma shopping cart.">
+    <title>Your cart — Luma</title>
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body class="cart-page">
@@ -17,16 +17,16 @@
     </header>
     <main class="shell cart-main">
         <p class="eyebrow">Your selections</p>
-        <h1>Your bag.</h1>
-        {{if .Notice}}<p class="cart-notice" role="status">Added to your bag.</p>{{end}}
+        <h1>Your cart.</h1>
+        {{if .Notice}}<p class="cart-notice" role="status">Added to your cart.</p>{{end}}
         {{if .Items}}
         <div class="cart-layout">
             <section class="cart-items" aria-label="Cart items">
                 {{range .Items}}
                 <article class="cart-item">
                     <div class="cart-item-image">{{if .ImageURL}}<img src="{{.ImageURL}}" alt="{{.Name}}">{{end}}</div>
-                    <div class="cart-item-info"><h2>{{.Name}}</h2><p>SKU {{.SKU}}</p><p>{{.Price}} · Quantity {{.Quantity}}</p></div>
-                    <strong>{{.Subtotal}}</strong>
+                    <div class="cart-item-info"><h2>{{.Name}}</h2><p>SKU {{.SKU}}</p></div>
+                    <div class="cart-item-total"><span>×{{.Quantity}}</span><strong>{{.Subtotal}}</strong></div>
                     <form action="/cart/items/remove" method="post"><input type="hidden" name="item_id" value="{{.ID}}"><button class="cart-remove" type="submit">Remove</button></form>
                 </article>
                 {{end}}
@@ -34,7 +34,7 @@
             <aside class="cart-summary"><p class="eyebrow">Order summary</p><div><span>Subtotal</span><strong>{{.Total}}</strong></div><p>Shipping and payment will be handled at checkout.</p><button class="button button-dark" type="button" disabled>Checkout <span>↗</span></button></aside>
         </div>
         {{else}}
-        <div class="empty-cart"><p>Your bag is empty.</p><a class="button button-dark" href="/#shop">Continue shopping <span>↗</span></a></div>
+        <div class="empty-cart"><p>Your cart is empty.</p><a class="button button-dark" href="/#shop">Continue shopping <span>↗</span></a></div>
         {{end}}
     </main>
     <footer class="footer shell"><a class="brand" href="/">luma<span>.</span></a><p>© 2026 Luma Studio</p><div><a href="/#shop">Shop</a><a href="/#story">Contact</a><a href="/#collections">Instagram</a></div></footer>
