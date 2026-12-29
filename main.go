@@ -8,7 +8,7 @@ import (
 	"os"
 
 	adminpkg "e-com-website/internal/admin"
-	passwordreset "e-com-website/internal/passwordreset"
+	passwordresetpkg "e-com-website/internal/passwordreset"
 )
 
 func main() {
@@ -39,7 +39,7 @@ func main() {
 	defer db.Close()
 
 	adminHandler := adminpkg.NewHandler(db, tmpl, adminImageStore{r2: r2})
-	passwordResetHandler := passwordreset.NewPasswordResetHandler(db, tmpl)
+	passwordResetHandler := passwordresetpkg.NewPasswordResetHandler(db, tmpl)
 	store := &app{db: db, tmpl: tmpl, r2: r2, cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
