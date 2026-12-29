@@ -16,8 +16,9 @@
         </nav>
     </header>
     <main class="shell cart-main">
-        <p class="eyebrow">Your selections</p>
+        {{if .Items}}{{template "checkout-progress" "cart"}}{{end}}
         <h1>Your cart.</h1>
+        {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
         {{if .Notice}}<p class="cart-notice" role="status">Added to your cart.</p>{{end}}
         {{if .Items}}
         <div class="cart-layout">
@@ -31,7 +32,12 @@
                 </article>
                 {{end}}
             </section>
-            <aside class="cart-summary"><p class="eyebrow">Order summary</p><div><span>Subtotal</span><strong>{{.Total}}</strong></div><p>Shipping and payment will be handled at checkout.</p><button class="button button-dark" type="button" disabled>Checkout <span>↗</span></button></aside>
+            <aside class="cart-summary">
+                <p class="eyebrow">Order summary</p>
+                <div><span>Subtotal</span><strong>{{.Total}}</strong></div>
+                <p>Enter your shipping address at checkout.</p>
+                <a class="button button-dark" href="/checkout">Checkout <span>↗</span></a>
+            </aside>
         </div>
         {{else}}
         <div class="empty-cart"><p>Your cart is empty.</p><a class="button button-dark" href="/#shop">Continue shopping <span>↗</span></a></div>

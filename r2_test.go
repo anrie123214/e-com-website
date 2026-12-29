@@ -69,7 +69,10 @@ func TestTemplatesParse(t *testing.T) {
 		"templates/pages/account.html",
 		"templates/pages/product.html",
 		"templates/pages/cart.html",
+		"templates/pages/checkout.html",
 		"templates/pages/admin.html",
+		"templates/partials/admin-sales.html",
+		"templates/partials/checkout-progress.html",
 		"templates/partials/product-grid.html",
 	)
 	if err != nil {

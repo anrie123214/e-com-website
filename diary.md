@@ -113,3 +113,12 @@ The development seed account is `admin@luma.local`. Its password is provided sep
 - Updated cart language and presentation from “bag” to “cart,” including compact quantity markers such as `×2` beside cart totals.
 - Started the checkout experience with a cart order summary and checkout entry point; shipping, payment, and order submission are still incomplete.
 - Next: add customer address collection and persistence through the account or checkout flow using `user_addresses`, rather than the login form.
+
+### 2026-12-29 — Checkout, demo payments and admin sales
+
+- Added cart links to the storefront and account page, plus a Cart → Shipping → Payment progress indicator. Customers can save and edit their default shipping address in `user_addresses`.
+- Added cash on delivery and a demo card form with live Visa, Mastercard and American Express detection. Card details stay in the browser. Demo card orders are recorded as paid without charging a card, and cash orders remain pending until collection.
+- Order placement now saves the order, item prices, shipping address, payment and stock movements in one transaction. It deducts unreserved stock, clears the cart and shows an order confirmation. Duplicate submissions return the same receipt, and stock shortages roll back the entire checkout.
+- Restricted admin accounts to browsing and store management. Cart and checkout routes now enforce that restriction on the server.
+- Built the read-only sales report at `/admin/sales` with search, date, status and payment filters, pagination and expandable order details. It separates demo card sales from cash due on delivery and excludes cancelled, expired and refunded orders from monetary totals.
+- Verified the Go build, PostgreSQL integration tests and browser flows on desktop and mobile. No schema migration was needed. Set `TEST_DATABASE_URL` to a separate test database to run the integration tests.

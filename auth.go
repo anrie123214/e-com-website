@@ -343,6 +343,21 @@ func (a *app) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
+func (a *app) requireShopper(next http.HandlerFunc) http.Handler {
+	return a.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user := r.Context().Value(userContextKey{}).(authenticatedUser)
+		if user.IsAdmin {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				http.Redirect(w, r, "/account", http.StatusSeeOther)
+			} else {
+				http.Error(w, "Admin accounts cannot shop.", http.StatusForbidden)
+			}
+			return
+		}
+		next(w, r)
+	}))
+}
+
 func (a *app) requireAdmin(next http.Handler) http.Handler {
 	return a.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok := r.Context().Value(userContextKey{}).(authenticatedUser)

@@ -1,0 +1,112 @@
+{{define "admin-sales"}}
+{{with .Sales}}
+<section class="sales" aria-labelledby="sales-heading" hx-history="false">
+    <a class="sales-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a>
+    <header class="sales-heading">
+        <h1 id="sales-heading">Sales <em>overview.</em></h1>
+        <span>{{if eq .Period "1"}}Today{{else if .Period}}Last {{.Period}} days{{else}}All time{{end}} · VND</span>
+    </header>
+    <dl class="sales-metrics">
+        <div><dt>Orders</dt><dd>{{.Count}}</dd></div>
+        <div><dt>Order value</dt><dd>{{.OrderValue}}₫</dd></div>
+        <div><dt>Demo card sales</dt><dd>{{.DemoPaid}}₫</dd></div>
+        <div><dt>Cash due on delivery</dt><dd>{{.CashDue}}₫</dd></div>
+    </dl>
+    <p class="sales-note">Amounts exclude cancelled, expired and refunded orders. Card payments are simulated.</p>
+
+    <form class="sales-filter" action="/admin/sales" method="get" hx-get="/admin/sales" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">
+        <label class="sales-search">Search orders
+            <input name="q" type="search" value="{{.Search}}" maxlength="100" placeholder="Order, customer, product or SKU" autocomplete="off">
+        </label>
+        <label>Period
+            <select name="period">
+                <option value="">All time</option>
+                <option value="1" {{if eq .Period "1"}}selected{{end}}>Today</option>
+                <option value="7" {{if eq .Period "7"}}selected{{end}}>Last 7 days</option>
+                <option value="30" {{if eq .Period "30"}}selected{{end}}>Last 30 days</option>
+            </select>
+        </label>
+        <label>Order status
+            <select name="status">
+                <option value="">All statuses</option>
+                <option value="PENDING_PAYMENT" {{if eq .Status "PENDING_PAYMENT"}}selected{{end}}>Pending payment</option>
+                <option value="PAID" {{if eq .Status "PAID"}}selected{{end}}>Paid</option>
+                <option value="PROCESSING" {{if eq .Status "PROCESSING"}}selected{{end}}>Processing</option>
+                <option value="SHIPPED" {{if eq .Status "SHIPPED"}}selected{{end}}>Shipped</option>
+                <option value="DELIVERED" {{if eq .Status "DELIVERED"}}selected{{end}}>Delivered</option>
+                <option value="CANCELLED" {{if eq .Status "CANCELLED"}}selected{{end}}>Cancelled</option>
+                <option value="EXPIRED" {{if eq .Status "EXPIRED"}}selected{{end}}>Expired</option>
+                <option value="REFUNDED" {{if eq .Status "REFUNDED"}}selected{{end}}>Refunded</option>
+            </select>
+        </label>
+        <label>Payment method
+            <select name="method">
+                <option value="">All methods</option>
+                <option value="DEMO_CARD" {{if eq .Method "DEMO_CARD"}}selected{{end}}>Demo card</option>
+                <option value="COD" {{if eq .Method "COD"}}selected{{end}}>Cash on delivery</option>
+            </select>
+        </label>
+        <button class="button button-dark" type="submit">Apply filters</button>
+    </form>
+    <div class="sales-list-heading">
+        <h2>Orders <span>{{.Count}}</span></h2>
+        {{if or .Search .Period .Method .Status}}
+        <a class="text-link" href="/admin/sales" hx-get="/admin/sales" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Clear filters</a>
+        {{else}}<span>Newest first · UTC+7</span>{{end}}
+    </div>
+    {{if .Orders}}
+    <div class="sales-list">
+        <div class="sales-columns" aria-hidden="true">
+            <span>Order / date</span><span>Customer</span><span>Payment</span><span>Status</span><span>Items</span><span>Total</span>
+        </div>
+        {{range .Orders}}
+        <details class="sales-order">
+            <summary class="sales-columns">
+                <span class="sales-number"><strong>{{.Number}}</strong><small>{{.Date}}</small></span>
+                <span class="sales-customer">{{.Customer}}<small>{{.Email}}</small></span>
+                <span class="sales-method">{{.Method}}</span>
+                <span class="sales-status" data-status="{{.Status}}">{{.StatusLabel}}</span>
+                <span class="sales-units">{{.Units}} <span class="sr-only">items</span></span>
+                <strong class="sales-total">{{.Total}}₫</strong>
+                <span class="sales-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="sales-details">
+                <div>
+                    <h3>Order items</h3>
+                    {{range .Items}}
+                    <div class="sales-line">
+                        <span>{{.Name}}<small>{{.SKU}}</small></span>
+                        <span>{{.Quantity}} × {{.Price}}₫</span>
+                        <strong>{{.Subtotal}}₫</strong>
+                    </div>
+                    {{else}}<p>No items recorded.</p>{{end}}
+                </div>
+                <div>
+                    <h3>Ship to</h3>
+                    <address>{{.Recipient}}{{if .Phone}} · {{.Phone}}{{end}}<br>{{.Address}}</address>
+                    <h3>Payment status</h3>
+                    <p>{{.Method}} · {{.Payment}}</p>
+                </div>
+            </div>
+        </details>
+        {{end}}
+    </div>
+    {{if gt .Pages 1}}
+    <nav class="sales-pages" aria-label="Order pages">
+        {{if .PreviousURL}}<a href="{{.PreviousURL}}" hx-get="{{.PreviousURL}}" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Previous</a>{{end}}
+        <span>Page {{.Page}} of {{.Pages}}</span>
+        {{if .NextURL}}<a href="{{.NextURL}}" hx-get="{{.NextURL}}" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">Next →</a>{{end}}
+    </nav>
+    {{end}}
+    {{else}}
+    <div class="sales-empty">
+        {{if or .Search .Period .Method .Status}}
+        <h3>No matching orders</h3><p>Try a different search or clear the filters.</p>
+        {{else}}
+        <h3>No orders yet</h3><p>Orders will appear here when customers complete checkout.</p>
+        {{end}}
+    </div>
+    {{end}}
+</section>
+{{end}}
+{{end}}

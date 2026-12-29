@@ -18,7 +18,11 @@
             </div>
             <div class="nav-actions">
                 {{if .IsAuthenticated}}<a class="login-link" href="/account">My account</a>{{else}}<a class="login-link" href="/login?next=/products/{{.Slug}}">Log in</a>{{end}}
+                {{if .IsAdmin}}
+                <a class="login-link" href="/admin">Admin</a>
+                {{else}}
                 <a class="icon-button cart-button" href="/cart" aria-label="Shopping cart">♧<span class="cart-count">0</span></a>
+                {{end}}
                 <button class="menu-button" type="button" aria-label="Open menu">☰</button>
             </div>
         </nav>
@@ -48,7 +52,9 @@
                     <div><dt>SKU</dt><dd>{{.SKU}}</dd></div>
                     <div><dt>Added</dt><dd>{{.AddedOn}}</dd></div>
                 </dl>
-                {{if .IsAuthenticated}}
+                {{if .IsAdmin}}
+                <a class="button button-dark" href="/admin/inventory">View inventory <span>↗</span></a>
+                {{else if .IsAuthenticated}}
                 <form class="product-purchase-form" action="/cart/items" method="post">
                     <input type="hidden" name="variant_id" value="{{.VariantID}}">
                     <label for="product-quantity">Quantity</label>

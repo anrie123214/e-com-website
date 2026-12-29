@@ -26,6 +26,7 @@ type homePageData struct {
 	Category        string
 	Products        []product
 	IsAuthenticated bool
+	IsAdmin         bool
 }
 
 type productImage struct {
@@ -47,6 +48,7 @@ type productDetailPage struct {
 	AvailableQuantity int
 	Images            []productImage
 	IsAuthenticated   bool
+	IsAdmin           bool
 	AddedToCart       bool
 }
 
@@ -79,8 +81,9 @@ func (a *app) home(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unable to load products", http.StatusInternalServerError)
 		return
 	}
-	_, authenticated := a.currentUser(w, r)
-	if err := a.tmpl.ExecuteTemplate(w, "index.html", homePageData{Category: "all", Products: products, IsAuthenticated: authenticated}); err != nil {
+	user, authenticated := a.currentUser(w, r)
+	data := homePageData{Category: "all", Products: products, IsAuthenticated: authenticated, IsAdmin: user.IsAdmin}
+	if err := a.tmpl.ExecuteTemplate(w, "index.html", data); err != nil {
 		log.Printf("render landing page: %v", err)
 		http.Error(w, "unable to render page", http.StatusInternalServerError)
 	}
@@ -150,8 +153,10 @@ func (a *app) productDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unable to load product", http.StatusInternalServerError)
 		return
 	}
-	_, data.IsAuthenticated = a.currentUser(w, r)
-	data.AddedToCart = r.URL.Query().Get("added") == "1"
+	user, authenticated := a.currentUser(w, r)
+	data.IsAuthenticated = authenticated
+	data.IsAdmin = user.IsAdmin
+	data.AddedToCart = authenticated && !user.IsAdmin && r.URL.Query().Get("added") == "1"
 
 	if err := a.tmpl.ExecuteTemplate(w, "product.html", data); err != nil {
 		log.Printf("render product detail: %v", err)

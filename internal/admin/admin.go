@@ -61,9 +61,7 @@ type adminPageData struct {
 	Notice              string
 	Error               string
 	View                string
-	Title               string
-	Heading             string
-	Description         string
+	Sales               salesReport
 	Product             productFormValues
 }
 

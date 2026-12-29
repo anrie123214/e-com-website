@@ -29,7 +29,10 @@ func main() {
 		"templates/pages/account.html",
 		"templates/pages/product.html",
 		"templates/pages/cart.html",
+		"templates/pages/checkout.html",
 		"templates/pages/admin.html",
+		"templates/partials/admin-sales.html",
+		"templates/partials/checkout-progress.html",
 		"templates/partials/product-grid.html",
 	))
 
@@ -46,9 +49,7 @@ func main() {
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 	mux.HandleFunc("/partials/products", store.products)
 	mux.HandleFunc("/products/", store.productDetail)
-	mux.Handle("/cart", store.requireAuth(http.HandlerFunc(store.cart)))
-	mux.Handle("/cart/items", store.requireAuth(http.HandlerFunc(store.addToCart)))
-	mux.Handle("/cart/items/remove", store.requireAuth(http.HandlerFunc(store.removeFromCart)))
+	store.registerShoppingRoutes(mux)
 	mux.HandleFunc("/login", store.login)
 	mux.HandleFunc("/register", store.register)
 	mux.HandleFunc("/forgot-password", passwordResetHandler.ForgotPassword)
@@ -67,4 +68,14 @@ func main() {
 
 	log.Println("storefront running at http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", mux))
+}
+
+func (a *app) registerShoppingRoutes(mux *http.ServeMux) {
+	mux.Handle("/cart", a.requireShopper(a.cart))
+	mux.Handle("/cart/items", a.requireShopper(a.addToCart))
+	mux.Handle("/cart/items/remove", a.requireShopper(a.removeFromCart))
+	checkout := http.NewCrossOriginProtection().Handler(a.requireShopper(a.checkout))
+	mux.Handle("/checkout", checkout)
+	mux.Handle(paymentPath, checkout)
+	mux.Handle("GET /checkout/confirmation", a.requireShopper(a.orderConfirmation))
 }
