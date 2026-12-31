@@ -1,4 +1,4 @@
-package main
+package storage
 
 import (
 	"bytes"
@@ -40,6 +40,34 @@ type uploadedImage struct {
 	ImageURL    string
 	ContentType string
 	Size        int64
+}
+
+// UploadedImage is the image metadata shared with consumers of the storage package.
+type UploadedImage = uploadedImage
+
+// R2Store is the Cloudflare R2-backed image store.
+type R2Store = r2Store
+
+// ImageStore is the storage boundary used by the admin product flow.
+type ImageStore interface {
+	UploadProductImage(ctx context.Context, productID int64, file multipart.File, header *multipart.FileHeader) (UploadedImage, error)
+	DeleteObject(ctx context.Context, objectKey string) error
+}
+
+func NewR2Store(ctx context.Context) (*R2Store, error) {
+	return newR2Store(ctx)
+}
+
+func (s *r2Store) UploadProductImage(ctx context.Context, productID int64, file multipart.File, header *multipart.FileHeader) (UploadedImage, error) {
+	return s.uploadProductImage(ctx, productID, file, header)
+}
+
+func (s *r2Store) DeleteObject(ctx context.Context, objectKey string) error {
+	return s.deleteObject(ctx, objectKey)
+}
+
+func ResizeProductImage(file io.Reader) ([]byte, error) {
+	return resizeProductImage(file)
 }
 
 func newR2Store(ctx context.Context) (*r2Store, error) {

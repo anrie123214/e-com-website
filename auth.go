@@ -7,16 +7,21 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
 
@@ -24,9 +29,17 @@ import (
 )
 
 type loginPageData struct {
-	Email string
-	Error string
-	Next  string
+	Email  string
+	Error  string
+	Notice string
+	Next   string
+	Create createAccountPageData
+}
+
+type createAccountPageData struct {
+	FullName string
+	Email    string
+	Error    string
 }
 
 type authenticatedUser = adminpkg.User
@@ -34,7 +47,6 @@ type authenticatedUser = adminpkg.User
 type app struct {
 	db           *sql.DB
 	tmpl         *template.Template
-	r2           *r2Store
 	cookieSecure bool
 }
 
@@ -133,7 +145,11 @@ func getEnv(key, fallback string) string {
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		a.renderLogin(w, loginPageData{Next: safeNextPath(r.URL.Query().Get("next"))})
+		data := loginPageData{Next: safeNextPath(r.URL.Query().Get("next"))}
+		if r.URL.Query().Get("created") == "1" {
+			data.Notice = "Your account is ready. Log in to continue."
+		}
+		a.renderLogin(w, data)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -195,6 +211,125 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, data.Next, http.StatusSeeOther)
 }
 
+func (a *app) register(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		http.Redirect(w, r, "/login#create-account", http.StatusSeeOther)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		a.renderLoginWithStatus(w, loginPageData{
+			Next: safeNextPath(r.FormValue("next")),
+			Create: createAccountPageData{
+				Error: "Please enter your account details again.",
+			},
+		}, http.StatusBadRequest)
+		return
+	}
+
+	data := loginPageData{
+		Next: safeNextPath(r.FormValue("next")),
+		Create: createAccountPageData{
+			FullName: strings.TrimSpace(r.FormValue("full_name")),
+			Email:    strings.TrimSpace(strings.ToLower(r.FormValue("email"))),
+		},
+	}
+	password := r.FormValue("password")
+	passwordConfirmation := r.FormValue("password_confirmation")
+
+	if !validFullName(data.Create.FullName) {
+		data.Create.Error = "Your name must be at least 7 characters and use only letters, spaces, hyphens, or apostrophes."
+	} else if !validEmail(data.Create.Email) {
+		data.Create.Error = "Please enter a valid email address."
+	} else if passwordError := validatePassword(password, passwordConfirmation); passwordError != "" {
+		data.Create.Error = passwordError
+	}
+	if data.Create.Error != "" {
+		a.renderLoginWithStatus(w, data, http.StatusBadRequest)
+		return
+	}
+
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		log.Printf("hash account password: %v", err)
+		http.Error(w, "unable to create account", http.StatusInternalServerError)
+		return
+	}
+
+	_, err = a.db.ExecContext(r.Context(), `
+		INSERT INTO users (email, password_hash, full_name)
+		VALUES ($1, $2, $3)`, data.Create.Email, string(passwordHash), data.Create.FullName)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			data.Create.Error = "An account with that email already exists."
+			a.renderLoginWithStatus(w, data, http.StatusConflict)
+			return
+		}
+		log.Printf("create account: %v", err)
+		http.Error(w, "unable to create account", http.StatusInternalServerError)
+		return
+	}
+
+	redirect := "/login?created=1&next=" + url.QueryEscape(data.Next) + "#login"
+	http.Redirect(w, r, redirect, http.StatusSeeOther)
+}
+
+func isHTMXRequest(r *http.Request) bool {
+	return r.Header.Get("HX-Request") == "true"
+}
+
+func validFullName(value string) bool {
+	if value == "" || utf8.RuneCountInString(value) <= 6 || utf8.RuneCountInString(value) > 150 {
+		return false
+	}
+
+	hasLetter := false
+	for _, character := range value {
+		switch {
+		case unicode.IsLetter(character):
+			hasLetter = true
+		case unicode.IsMark(character), character == ' ', character == '-', character == '\'', character == '’':
+		default:
+			return false
+		}
+	}
+	return hasLetter
+}
+
+func validEmail(value string) bool {
+	if value == "" || utf8.RuneCountInString(value) > 255 || strings.ContainsAny(value, "\r\n \t") {
+		return false
+	}
+	if strings.Count(value, "@") != 1 {
+		return false
+	}
+	parts := strings.SplitN(value, "@", 2)
+	if parts[0] == "" || parts[1] == "" || !strings.Contains(parts[1], ".") {
+		return false
+	}
+	return !strings.HasPrefix(parts[1], ".") && !strings.HasSuffix(parts[1], ".") &&
+		!strings.Contains(parts[1], "..")
+}
+
+func validatePassword(password, confirmation string) string {
+	if len([]rune(password)) < 8 {
+		return "Your password must be at least 8 characters."
+	}
+	if len(password) > 72 {
+		return "Your password must be 72 bytes or fewer."
+	}
+	if password != confirmation {
+		return "Your passwords do not match."
+	}
+	return ""
+}
+
 func (a *app) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok := a.currentUser(w, r)
@@ -206,6 +341,21 @@ func (a *app) requireAuth(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), userContextKey{}, user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func (a *app) requireShopper(next http.HandlerFunc) http.Handler {
+	return a.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user := r.Context().Value(userContextKey{}).(authenticatedUser)
+		if user.IsAdmin {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				http.Redirect(w, r, "/account", http.StatusSeeOther)
+			} else {
+				http.Error(w, "Admin accounts cannot shop.", http.StatusForbidden)
+			}
+			return
+		}
+		next(w, r)
+	}))
 }
 
 func (a *app) requireAdmin(next http.Handler) http.Handler {
@@ -309,6 +459,10 @@ func (a *app) renderLogin(w http.ResponseWriter, data loginPageData) {
 	if data.Error != "" {
 		status = http.StatusUnauthorized
 	}
+	a.renderLoginWithStatus(w, data, status)
+}
+
+func (a *app) renderLoginWithStatus(w http.ResponseWriter, data loginPageData, status int) {
 	w.WriteHeader(status)
 	if err := a.tmpl.ExecuteTemplate(w, "login.html", data); err != nil {
 		log.Printf("render login page: %v", err)

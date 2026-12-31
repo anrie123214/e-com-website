@@ -18,7 +18,11 @@
             </div>
             <div class="nav-actions">
                 {{if .IsAuthenticated}}<a class="login-link" href="/account">My account</a>{{else}}<a class="login-link" href="/login?next=/products/{{.Slug}}">Log in</a>{{end}}
-                <a class="icon-button bag-button" href="/cart" aria-label="Shopping bag">♧<span class="bag-count">0</span></a>
+                {{if .IsAdmin}}
+                <a class="login-link" href="/admin">Admin</a>
+                {{else}}
+                <a class="icon-button cart-button" href="/cart" aria-label="Shopping cart">♧<span class="cart-count">0</span></a>
+                {{end}}
                 <button class="menu-button" type="button" aria-label="Open menu">☰</button>
             </div>
         </nav>
@@ -26,7 +30,7 @@
 
     <main class="shell product-detail">
         <a class="back-link" href="/#shop">← Back to shop</a>
-        {{if .AddedToCart}}<p class="cart-notice" role="status">Added to your bag. <a href="/cart">View bag</a></p>{{end}}
+        {{if .AddedToCart}}<p class="cart-notice" role="status">Added to your cart. <a href="/cart">View cart</a></p>{{end}}
         <div class="product-detail-layout">
             <section class="product-gallery" aria-label="Product images">
                 <div class="product-gallery-main">
@@ -48,17 +52,19 @@
                     <div><dt>SKU</dt><dd>{{.SKU}}</dd></div>
                     <div><dt>Added</dt><dd>{{.AddedOn}}</dd></div>
                 </dl>
-                {{if .IsAuthenticated}}
+                {{if .IsAdmin}}
+                <a class="button button-dark" href="/admin/inventory">View inventory <span>↗</span></a>
+                {{else if .IsAuthenticated}}
                 <form class="product-purchase-form" action="/cart/items" method="post">
                     <input type="hidden" name="variant_id" value="{{.VariantID}}">
                     <label for="product-quantity">Quantity</label>
                     <div class="product-purchase-controls">
                         <input id="product-quantity" name="quantity" type="number" value="1" min="1" max="{{.AvailableQuantity}}" required {{if not .AvailableQuantity}}disabled{{end}}>
-                        <button class="button button-dark" type="submit" {{if not .AvailableQuantity}}disabled{{end}}>{{if .AvailableQuantity}}Add to bag <span>↗</span>{{else}}Out of stock{{end}}</button>
+                        <button class="button button-dark" type="submit" {{if not .AvailableQuantity}}disabled{{end}}>{{if .AvailableQuantity}}Add to cart <span>↗</span>{{else}}Out of stock{{end}}</button>
                     </div>
                 </form>
                 {{else}}
-                <a class="button button-dark" href="/login?next=/products/{{.Slug}}">Log in to add to bag <span>↗</span></a>
+                <a class="button button-dark" href="/login?next=/products/{{.Slug}}">Log in to add to cart <span>↗</span></a>
                 {{end}}
                 {{if .AvailableQuantity}}<p class="stock-note">{{.AvailableQuantity}} available</p>{{else}}<p class="stock-note sold-out">Currently out of stock</p>{{end}}
             </section>

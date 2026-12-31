@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net/http"
@@ -8,19 +9,22 @@ import (
 )
 
 type cartItem struct {
-	ID       int64
-	Name     string
-	SKU      string
-	Price    string
-	Quantity int
-	Subtotal string
-	ImageURL string
+	ID        int64
+	VariantID int64
+	UnitPrice int64
+	Name      string
+	SKU       string
+	Price     string
+	Quantity  int
+	Subtotal  string
+	ImageURL  string
 }
 
 type cartPageData struct {
 	Items  []cartItem
 	Total  string
 	Notice string
+	Error  string
 }
 
 func (a *app) cart(w http.ResponseWriter, r *http.Request) {
@@ -30,15 +34,36 @@ func (a *app) cart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := cartPageData{Notice: r.URL.Query().Get("added")}
-	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT cart_item.id,
+	data, err := a.loadCart(r.Context(), user.ID)
+	if err != nil {
+		log.Printf("load cart: %v", err)
+		http.Error(w, "unable to load cart", http.StatusInternalServerError)
+		return
+	}
+	data.Notice = r.URL.Query().Get("added")
+	switch r.URL.Query().Get("checkout") {
+	case "stock":
+		data.Error = "There isn’t enough stock for your order. Review your cart and try again."
+	case "changed":
+		data.Error = "Your cart or shipping address changed. Review your details before checking out again."
+	}
+	if err := a.tmpl.ExecuteTemplate(w, "cart.html", data); err != nil {
+		log.Printf("render cart: %v", err)
+		http.Error(w, "unable to render cart", http.StatusInternalServerError)
+	}
+}
+
+func (a *app) loadCart(ctx context.Context, userID int64) (cartPageData, error) {
+	var data cartPageData
+	rows, err := a.db.QueryContext(ctx, `
+		SELECT cart_item.id, variant.id, variant.price::bigint,
 		       product.name,
 		       variant.sku,
 		       TO_CHAR(variant.price, 'FM999G999G999G999') || '₫',
 		       cart_item.quantity,
 		       TO_CHAR(variant.price * cart_item.quantity, 'FM999G999G999G999') || '₫',
-		       COALESCE(image.image_url, '')
+		       COALESCE(image.image_url, ''),
+		       TO_CHAR(SUM(variant.price * cart_item.quantity) OVER (), 'FM999G999G999G999') || '₫'
 		FROM carts cart
 		JOIN cart_items cart_item ON cart_item.cart_id = cart.id
 		JOIN product_variants variant ON variant.id = cart_item.variant_id AND variant.is_active
@@ -51,43 +76,19 @@ func (a *app) cart(w http.ResponseWriter, r *http.Request) {
 			LIMIT 1
 		) image ON TRUE
 		WHERE cart.user_id = $1 AND cart.status = 'ACTIVE'
-		ORDER BY cart_item.id`, user.ID)
+		ORDER BY cart_item.id`, userID)
 	if err != nil {
-		log.Printf("load cart: %v", err)
-		http.Error(w, "unable to load cart", http.StatusInternalServerError)
-		return
+		return data, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var item cartItem
-		if err := rows.Scan(&item.ID, &item.Name, &item.SKU, &item.Price, &item.Quantity, &item.Subtotal, &item.ImageURL); err != nil {
-			log.Printf("scan cart item: %v", err)
-			http.Error(w, "unable to load cart", http.StatusInternalServerError)
-			return
+		if err := rows.Scan(&item.ID, &item.VariantID, &item.UnitPrice, &item.Name, &item.SKU, &item.Price, &item.Quantity, &item.Subtotal, &item.ImageURL, &data.Total); err != nil {
+			return data, err
 		}
 		data.Items = append(data.Items, item)
 	}
-	if err := rows.Err(); err != nil {
-		log.Printf("read cart: %v", err)
-		http.Error(w, "unable to load cart", http.StatusInternalServerError)
-		return
-	}
-	if err := a.db.QueryRowContext(r.Context(), `
-		SELECT TO_CHAR(COALESCE(SUM(variant.price * cart_item.quantity), 0), 'FM999G999G999G999') || '₫'
-		FROM carts cart
-		JOIN cart_items cart_item ON cart_item.cart_id = cart.id
-		JOIN product_variants variant ON variant.id = cart_item.variant_id AND variant.is_active
-		JOIN products product ON product.id = variant.product_id AND product.is_active
-		WHERE cart.user_id = $1 AND cart.status = 'ACTIVE'`, user.ID).Scan(&data.Total); err != nil {
-		log.Printf("load cart total: %v", err)
-		http.Error(w, "unable to load cart", http.StatusInternalServerError)
-		return
-	}
-
-	if err := a.tmpl.ExecuteTemplate(w, "cart.html", data); err != nil {
-		log.Printf("render cart: %v", err)
-		http.Error(w, "unable to render cart", http.StatusInternalServerError)
-	}
+	return data, rows.Err()
 }
 
 func (a *app) addToCart(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +125,24 @@ func (a *app) addToCart(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 
+	// Match checkout's lock order so an add cannot hold a variant while waiting for the cart.
+	var cartID int64
+	err = tx.QueryRowContext(r.Context(), `
+		SELECT id FROM carts
+		WHERE user_id = $1 AND status = 'ACTIVE'
+		ORDER BY id
+		LIMIT 1
+		FOR UPDATE`, user.ID).Scan(&cartID)
+	if err == sql.ErrNoRows {
+		err = tx.QueryRowContext(r.Context(), `
+			INSERT INTO carts (user_id, status) VALUES ($1, 'ACTIVE') RETURNING id`, user.ID).Scan(&cartID)
+	}
+	if err != nil {
+		log.Printf("load cart for add: %v", err)
+		http.Error(w, "unable to add to cart", http.StatusInternalServerError)
+		return
+	}
+
 	var available int
 	err = tx.QueryRowContext(r.Context(), `
 		SELECT GREATEST(COALESCE(inventory.quantity_on_hand, 0) - COALESCE(inventory.reserved_quantity, 0), 0)
@@ -138,23 +157,6 @@ func (a *app) addToCart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("check cart stock: %v", err)
-		http.Error(w, "unable to add to cart", http.StatusInternalServerError)
-		return
-	}
-
-	var cartID int64
-	err = tx.QueryRowContext(r.Context(), `
-		SELECT id FROM carts
-		WHERE user_id = $1 AND status = 'ACTIVE'
-		ORDER BY id
-		LIMIT 1
-		FOR UPDATE`, user.ID).Scan(&cartID)
-	if err == sql.ErrNoRows {
-		err = tx.QueryRowContext(r.Context(), `
-			INSERT INTO carts (user_id, status) VALUES ($1, 'ACTIVE') RETURNING id`, user.ID).Scan(&cartID)
-	}
-	if err != nil {
-		log.Printf("load cart for add: %v", err)
 		http.Error(w, "unable to add to cart", http.StatusInternalServerError)
 		return
 	}

@@ -1,0 +1,15 @@
+{{define "checkout-progress"}}
+<ol class="checkout-progress" aria-label="Checkout progress">
+    {{if eq . "cart"}}
+    <li aria-current="step"><span aria-hidden="true">1</span>Cart</li>
+    {{else}}
+    <li class="complete"><a href="/cart"><span aria-hidden="true">✓</span>Cart</a></li>
+    {{end}}
+    {{if eq . "payment"}}
+    <li class="complete"><a href="/checkout"><span aria-hidden="true">✓</span>Shipping</a></li>
+    {{else}}
+    <li{{if eq . "shipping"}} aria-current="step"{{end}}><span aria-hidden="true">2</span>Shipping</li>
+    {{end}}
+    <li{{if eq . "payment"}} aria-current="step"{{end}}><span aria-hidden="true">3</span>Payment</li>
+</ol>
+{{end}}

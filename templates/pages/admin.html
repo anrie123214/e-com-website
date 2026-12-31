@@ -81,10 +81,6 @@
 
 {{define "admin-subcategory-options"}}<option value="">Choose a subcategory</option>{{range .Categories}}<option value="{{.ID}}">{{.Name}}</option>{{else}}<option value="">No subcategories available</option>{{end}}{{end}}
 
-{{define "admin-section"}}
-<div class="admin-section-main"><a class="admin-back" href="/admin" hx-get="/admin" hx-target="#admin-content" hx-swap="innerHTML" hx-push-url="true">← Back to dashboard</a><p class="eyebrow">{{.Title}}</p><h1>{{.Heading}}</h1><p>{{.Description}}</p></div>
-{{end}}
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -110,7 +106,7 @@
         </nav>
     </header>
     <main id="admin-content" class="admin-main shell">
-        {{if eq .View "product"}}{{template "admin-product-form" .}}{{else if eq .View "sales"}}{{template "admin-section" .}}{{else if eq .View "inventory"}}{{template "admin-inventory" .}}{{else}}{{template "admin-dashboard" .}}{{end}}
+        {{if eq .View "product"}}{{template "admin-product-form" .}}{{else if eq .View "sales"}}{{template "admin-sales" .}}{{else if eq .View "inventory"}}{{template "admin-inventory" .}}{{else}}{{template "admin-dashboard" .}}{{end}}
     </main>
 </body>
 </html>

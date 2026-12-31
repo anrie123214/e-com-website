@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{if eq .Step "payment"}}Payment{{else}}Shipping{{end}} — Luma checkout</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    {{if eq .Step "payment"}}
+    <script src="/static/js/htmax.js" defer></script>
+    <script src="/static/js/payment.js" defer></script>
+    {{end}}
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav shell" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <a class="login-link" href="/account">My account</a>
+        </nav>
+    </header>
+    <main class="shell cart-main checkout-main">
+        {{template "checkout-progress" .Step}}
+        <h1>Checkout.</h1>
+        <div class="cart-layout">
+            {{if eq .Step "payment"}}
+            <section aria-labelledby="payment-title" hx-history="false">
+                <h2 id="payment-title">Payment method</h2>
+                <p class="checkout-hint">Choose how you’d like to pay.</p>
+                <form id="place-order" method="post" action="/checkout/payment">
+                    <input type="hidden" name="reference" value="{{.Reference}}">
+                    <fieldset class="payment-methods">
+                        <legend class="sr-only">Payment method</legend>
+                        <label>
+                            <input type="radio" name="payment_method" value="cod" checked>
+                            <span>Cash on delivery <small>Pay the courier in cash when your order arrives.</small></span>
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <rect x="2" y="5" width="20" height="14" rx="2"/>
+                                <circle cx="12" cy="12" r="3"/><path d="M5 12h1m12 0h1"/>
+                            </svg>
+                        </label>
+                        <label>
+                            <input type="radio" name="payment_method" value="card" disabled aria-controls="card-details">
+                            <span>Credit or debit card <small>Try the demo card form.</small></span>
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <rect x="2" y="4" width="20" height="16" rx="3"/>
+                                <path d="M2 9h20M6 15h5"/>
+                            </svg>
+                        </label>
+                    </fieldset>
+                    <button class="button button-dark" id="cod-submit" type="submit">Place order <span aria-hidden="true">→</span></button>
+                </form>
+                <div id="card-details"></div>
+                <template id="card-template">
+                    <form class="checkout-form card-form" method="dialog" autocomplete="off" aria-labelledby="card-title" novalidate>
+                        <div class="checkout-wide">
+                            <h3 id="card-title">Demo card details</h3>
+                            <p>Use a test number with a future expiry date. Enter <strong>123</strong> for Visa or Mastercard, or <strong>1234</strong> for American Express.</p>
+                            <details class="demo-numbers">
+                                <summary>View test card numbers</summary>
+                                <p>Visa <strong>4242 4242 4242 4242</strong></p>
+                                <p>Mastercard <strong>5555 5555 5555 4444</strong></p>
+                                <p>American Express <strong>3782 822463 10005</strong></p>
+                            </details>
+                        </div>
+                        <label class="checkout-wide">Name on card
+                            <input id="card-holder" placeholder="Alex Chen" required maxlength="100" aria-describedby="holder-error">
+                            <small id="holder-error"></small>
+                        </label>
+                        <div class="checkout-wide">
+                            <div class="card-number-heading">
+                                <label for="card-number">Card number</label>
+                                <span id="card-brand" aria-live="polite"></span>
+                            </div>
+                            <input id="card-number" inputmode="numeric" placeholder="0000 0000 0000 0000" maxlength="19" required aria-describedby="card-brand number-error">
+                            <small id="number-error"></small>
+                        </div>
+                        <label>Expiry date
+                            <input id="card-expiry" inputmode="numeric" placeholder="MM/YY" maxlength="5" required aria-describedby="expiry-error">
+                            <small id="expiry-error"></small>
+                        </label>
+                        <label>Security code (<span id="card-code-label">CVV</span>)
+                            <input id="card-cvv" type="password" inputmode="numeric" placeholder="•••" maxlength="3" required aria-describedby="cvv-error">
+                            <small id="cvv-error"></small>
+                        </label>
+                        <label class="checkout-wide">Billing postal code
+                            <input id="card-postal" maxlength="20" placeholder="10000" required aria-describedby="postal-error">
+                            <small id="postal-error"></small>
+                        </label>
+                        <button class="button button-dark checkout-wide" type="submit">Pay</button>
+                    </form>
+                </template>
+                <p class="checkout-hint">Demo checkout saves your order and updates stock. No card will be charged.</p>
+                <div class="shipping-review">
+                    <div><h3>Ship to</h3><a class="text-link" href="/checkout">Edit address</a></div>
+                    {{with .Address}}
+                    <address>
+                        <strong>{{.RecipientName}}</strong><br>
+                        {{.Phone}}<br>
+                        {{.AddressLine1}}{{if .AddressLine2}}, {{.AddressLine2}}{{end}}<br>
+                        {{if .Ward}}{{.Ward}}, {{end}}{{if .District}}{{.District}}, {{end}}{{.City}}{{if .Province}}, {{.Province}}{{end}}<br>
+                        {{if .PostalCode}}{{.PostalCode}}, {{end}}{{.CountryCode}}
+                    </address>
+                    {{end}}
+                </div>
+            </section>
+            {{else}}
+            <section aria-labelledby="shipping-title">
+                <h2 id="shipping-title">Shipping address</h2>
+                <p class="checkout-hint">Save this as your default address for future checkouts.</p>
+                {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}
+                <form class="checkout-form address-form" action="/checkout" method="post">
+                    {{with .Address}}
+                    <label>Recipient name
+                        <input name="recipient_name" autocomplete="shipping name" value="{{.RecipientName}}" maxlength="150" required>
+                    </label>
+                    <label>Phone number
+                        <input type="tel" name="phone" autocomplete="shipping tel" value="{{.Phone}}" maxlength="30" required>
+                    </label>
+                    <label class="checkout-wide">Street address
+                        <input name="address_line1" autocomplete="shipping address-line1" value="{{.AddressLine1}}" maxlength="255" required>
+                    </label>
+                    <label class="checkout-wide">Apartment, suite or floor (optional)
+                        <input name="address_line2" autocomplete="shipping address-line2" value="{{.AddressLine2}}" maxlength="255">
+                    </label>
+                    <label>Ward (optional)
+                        <input name="ward" autocomplete="shipping address-level4" value="{{.Ward}}" maxlength="100">
+                    </label>
+                    <label>District (optional)
+                        <input name="district" autocomplete="shipping address-level3" value="{{.District}}" maxlength="100">
+                    </label>
+                    <label>City
+                        <input name="city" autocomplete="shipping address-level2" value="{{.City}}" maxlength="100" required>
+                    </label>
+                    <label>Province (optional)
+                        <input name="province" autocomplete="shipping address-level1" value="{{.Province}}" maxlength="100">
+                    </label>
+                    <label>Postal code (optional)
+                        <input name="postal_code" autocomplete="shipping postal-code" value="{{.PostalCode}}" maxlength="20">
+                    </label>
+                    <label>Country code
+                        <input name="country_code" autocomplete="shipping country" value="{{.CountryCode}}" placeholder="VN" maxlength="2" pattern="[A-Za-z]{2}" title="Two letters, e.g. VN for Vietnam" required>
+                    </label>
+                    {{end}}
+                    <button class="button button-dark checkout-wide" type="submit">Save and continue to payment <span aria-hidden="true">→</span></button>
+                </form>
+            </section>
+            {{end}}
+            <aside class="cart-summary">
+                <p class="eyebrow">Order summary</p>
+                <ul class="checkout-items">
+                    {{range .Cart.Items}}
+                    <li>
+                        {{if .ImageURL}}<img src="{{.ImageURL}}" alt="" width="44" height="44">{{end}}
+                        <span>{{.Name}} ×{{.Quantity}}</span>
+                        <strong>{{.Subtotal}}</strong>
+                    </li>
+                    {{end}}
+                </ul>
+                <div><span>Subtotal</span><strong>{{.Cart.Total}}</strong></div>
+                <a class="text-link" href="/cart">Edit cart <span>↗</span></a>
+            </aside>
+        </div>
+    </main>
+</body>
+</html>
+
+{{define "order-confirmation"}}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Order confirmed — Luma</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav shell" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Luma home">luma<span>.</span></a>
+            <a class="login-link" href="/account">My account</a>
+        </nav>
+    </header>
+    <main class="shell cart-main checkout-main">
+        <p class="eyebrow">Order confirmed</p>
+        <h1>Thank you.</h1>
+        <p>Order <strong>{{.Number}}</strong></p>
+        <p>Total <strong>{{.Total}}</strong></p>
+        {{if eq .Provider "COD"}}<p>Payment is due on delivery.</p>{{else}}<p>Demo card payment complete. No money was charged.</p>{{end}}
+        <a class="button button-dark" href="/#shop">Continue shopping <span>↗</span></a>
+    </main>
+</body>
+</html>
+{{end}}

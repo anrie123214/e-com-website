@@ -8,6 +8,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
+
+	storagepkg "e-com-website/internal/storage"
 )
 
 func TestResizeProductImageCropsAndCapsSquareOutput(t *testing.T) {
@@ -23,7 +25,7 @@ func TestResizeProductImageCropsAndCapsSquareOutput(t *testing.T) {
 		t.Fatalf("encode source image: %v", err)
 	}
 
-	output, err := resizeProductImage(bytes.NewReader(input.Bytes()))
+	output, err := storagepkg.ResizeProductImage(bytes.NewReader(input.Bytes()))
 	if err != nil {
 		t.Fatalf("resize product image: %v", err)
 	}
@@ -46,7 +48,7 @@ func TestResizeProductImageDoesNotUpscale(t *testing.T) {
 		t.Fatalf("encode source image: %v", err)
 	}
 
-	output, err := resizeProductImage(bytes.NewReader(input.Bytes()))
+	output, err := storagepkg.ResizeProductImage(bytes.NewReader(input.Bytes()))
 	if err != nil {
 		t.Fatalf("resize product image: %v", err)
 	}
@@ -63,10 +65,14 @@ func TestTemplatesParse(t *testing.T) {
 	_, err := template.ParseFiles(
 		"templates/pages/index.html",
 		"templates/pages/login.html",
+		"templates/pages/reset-password.html",
 		"templates/pages/account.html",
 		"templates/pages/product.html",
 		"templates/pages/cart.html",
+		"templates/pages/checkout.html",
 		"templates/pages/admin.html",
+		"templates/partials/admin-sales.html",
+		"templates/partials/checkout-progress.html",
 		"templates/partials/product-grid.html",
 	)
 	if err != nil {
